@@ -6,7 +6,7 @@ from typing import Optional, List
 class TransactionBase(BaseModel):
     ticker: str
     asset_name: Optional[str] = None
-    type: str  # BUY or SELL
+    type: str  # BUY, SELL, DEPOSIT, WITHDRAW, DIVIDEND, INTEREST
     shares: Decimal
     price: Decimal
     currency: str = "USD"
@@ -25,6 +25,9 @@ class Transaction(TransactionBase):
 
     class Config:
         from_attributes = True
+
+class CashBalance(BaseModel):
+    balance_ils: Decimal
 
 class Position(BaseModel):
     ticker: str
