@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func, case
 from . import models, schemas
 from decimal import Decimal
 
@@ -29,3 +29,14 @@ def delete_transaction(db: Session, transaction_id: int):
         db.delete(db_transaction)
         db.commit()
     return db_transaction
+
+def get_cash_balance(db: Session) -> Decimal:
+    balance = db.query(
+        func.sum(
+            case(
+                (models.Transaction.type.in_(["DEPOSIT", "SELL", "DIVIDEND", "INTEREST"]), models.Transaction.ils_value),
+                else_=-models.Transaction.ils_value
+            )
+        )
+    ).scalar() or Decimal('0')
+    return balance
