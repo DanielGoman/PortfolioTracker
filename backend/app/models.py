@@ -29,3 +29,19 @@ class Transaction(Base):
         if transaction_type.upper() not in allowed_types:
             raise ValueError(f"Invalid transaction type: {transaction_type}. Allowed: {allowed_types}")
         return transaction_type.upper()
+
+class MarketPrice(Base):
+    __tablename__ = "market_prices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticker = Column(String, nullable=False, unique=True, index=True)
+    price = Column(Numeric(18, 4, asdecimal=True), nullable=False)
+    yesterday_close = Column(Numeric(18, 4, asdecimal=True), nullable=False)
+    last_updated = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+class SystemMetadata(Base):
+    __tablename__ = "system_metadata"
+
+    key = Column(String, primary_key=True, index=True)
+    value = Column(String, nullable=False)
+    last_updated = Column(DateTime, server_default=func.now(), onupdate=func.now())
