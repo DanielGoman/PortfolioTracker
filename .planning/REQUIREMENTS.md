@@ -17,18 +17,18 @@ Initial release focusing on core tracking, current holdings, and basic charting.
 
 ### Market Data & FX (MKT)
 
-- [ ] **MKT-01**: Fetch live prices for current holdings automatically from Yahoo Finance via `yfinance`.
-- [ ] **MKT-02**: Fetch live FX rates to convert non-ILS holdings into ILS for total value calculation.
-- [ ] **MKT-03**: Cache fetched prices locally in SQLite with a "last updated" timestamp.
-- [ ] **MKT-04**: Fall back to the last successfully fetched price if the live fetch fails.
+- [x] **MKT-01**: Fetch live prices for current holdings automatically from Yahoo Finance via `yfinance`.
+- [x] **MKT-02**: Fetch live FX rates to convert non-ILS holdings into ILS for total value calculation.
+- [x] **MKT-03**: Cache fetched prices locally in SQLite with a "last updated" timestamp.
+- [x] **MKT-04**: Fall back to the last successfully fetched price if the live fetch fails.
 
 ### Portfolio State (HOLD)
 
 - [x] **HOLD-01**: Calculate current holdings (positions) dynamically from transaction history.
-- [ ] **HOLD-02**: Calculate average cost basis for each position.
-- [ ] **HOLD-03**: Calculate current value and unrealized P&L (absolute and percentage) for each position.
-- [ ] **HOLD-04**: Calculate total portfolio value and total P&L in ILS.
-- [ ] **HOLD-05**: Calculate asset allocation weights based on current market value.
+- [x] **HOLD-02**: Calculate average cost basis for each position.
+- [x] **HOLD-03**: Calculate current value and unrealized P&L (absolute and percentage) for each position.
+- [x] **HOLD-04**: Calculate total portfolio value and total P&L in ILS.
+- [x] **HOLD-05**: Calculate asset allocation weights based on current market value.
 
 ### Dashboard & UI (UI)
 
@@ -69,14 +69,14 @@ Initial release focusing on core tracking, current holdings, and basic charting.
 | TRNS-04 | Phase 1 | Complete |
 | TRNS-05 | Phase 1 | Complete |
 | HOLD-01 | Phase 1 | Complete |
-| MKT-01 | Phase 2 | Pending |
-| MKT-02 | Phase 2 | Pending |
-| MKT-03 | Phase 2 | Pending |
-| MKT-04 | Phase 2 | Pending |
-| HOLD-02 | Phase 2 | Pending |
-| HOLD-03 | Phase 2 | Pending |
-| HOLD-04 | Phase 2 | Pending |
-| HOLD-05 | Phase 2 | Pending |
+| MKT-01 | Phase 2 | Complete |
+| MKT-02 | Phase 2 | Complete |
+| MKT-03 | Phase 2 | Complete |
+| MKT-04 | Phase 2 | Complete |
+| HOLD-02 | Phase 2 | Complete |
+| HOLD-03 | Phase 2 | Complete |
+| HOLD-04 | Phase 2 | Complete |
+| HOLD-05 | Phase 2 | Complete |
 | UI-01 | Phase 3 | Pending |
 | UI-02 | Phase 3 | Pending |
 | UI-03 | Phase 3 | Pending |

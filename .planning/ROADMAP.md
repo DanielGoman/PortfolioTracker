@@ -15,8 +15,8 @@
   3. Current holdings can be calculated correctly from a sample transaction history.
 
 Plans:
-- [ ] 01-01-PLAN.md — Setup project structure, dependencies, and Transaction model.
-- [ ] 01-02-PLAN.md — Implement Transaction CRUD, Portfolio calculation, and yfinance integration.
+- [x] 01-01-PLAN.md — Setup project structure, dependencies, and Transaction model.
+- [x] 01-02-PLAN.md — Implement Transaction CRUD, Portfolio calculation, and yfinance integration.
 
 ### Phase 2: Holdings & Market Integration
 **Goal:** Integrate live market data and multi-currency conversion.
@@ -36,14 +36,16 @@ Plans:
 **Goal:** Build the minimal web frontend to visualize the portfolio.
 
 - **Requirements:** UI-01, UI-02, UI-03, UI-04, UI-05
-- **Plans:** 1 plan
+- **Plans:** 3 plans
 - **Success Criteria:**
   1. Dashboard displays total value, P&L, and allocation donut chart.
   2. Holdings table shows all current positions with live price data.
   3. User can add/delete transactions through the UI.
 
 Plans:
-- [ ] 03-01-PLAN.md — Scaffold Vite/TS project, Layout, Dashboard, and Transaction management.
+- [x] 03-01-PLAN.md — Foundation: Scaffold Vite/TS, Vitest, CSS Variables, and API Client.
+- [x] 03-02-PLAN.md — Dashboard: Sidebar Layout, Summary Cards, and Allocation Donut.
+- [x] 03-03-PLAN.md — Management: Holdings Table and Transaction Modal using <dialog>.
 
 ### Phase 4: Portfolio History
 **Goal:** Implement time-series calculations and historical charts.
