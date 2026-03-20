@@ -4,7 +4,7 @@ from . import models, schemas
 from decimal import Decimal
 
 def get_transactions(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Transaction).order_by(desc(models.Transaction.date)).offset(skip).limit(limit).all()
+    return db.query(models.Transaction).order_by(desc(models.Transaction.date), desc(models.Transaction.id)).offset(skip).limit(limit).all()
 
 def create_transaction(db: Session, transaction: schemas.TransactionCreate, asset_name: str, fx_rate: Decimal, ils_value: Decimal):
     db_transaction = models.Transaction(

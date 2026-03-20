@@ -1,8 +1,45 @@
 import pytest
-from sqlalchemy import create_all, create_engine
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from fastapi.testclient import TestClient
+from ..database import Base
+from ..main import app
+from ..api.endpoints.transactions import get_db as get_db_trans
+from ..api.endpoints.portfolio import get_db as get_db_port
+from unittest.mock import patch
+from decimal import Decimal
 
-# Future: Add database-related fixtures for integration testing
+# Use an in-memory SQLite database for testing
+SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
+
+engine = create_engine(
+    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+)
+TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
 @pytest.fixture
 def test_db():
-    pass
+    Base.metadata.create_all(bind=engine)
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+        Base.metadata.drop_all(bind=engine)
+
+@pytest.fixture
+def client(test_db):
+    def override_get_db():
+        try:
+            yield test_db
+        finally:
+            pass
+    app.dependency_overrides[get_db_trans] = override_get_db
+    app.dependency_overrides[get_db_port] = override_get_db
+    
+    # Mock market service
+    with patch("app.api.endpoints.transactions.market.get_asset_name", return_value="Mock Asset"), \
+         patch("app.api.endpoints.transactions.market.get_historical_fx", return_value=Decimal("3.6")):
+        with TestClient(app) as c:
+            yield c
+    app.dependency_overrides.clear()

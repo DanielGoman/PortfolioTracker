@@ -23,24 +23,39 @@ def read_transactions(skip: int = 0, limit: int = 100, db: Session = Depends(get
 
 @router.post("/", response_model=schemas.Transaction)
 def create_transaction(transaction: schemas.TransactionCreate, db: Session = Depends(get_db)):
-    # 1. Asset Name (Fetch if missing)
-    asset_name = transaction.asset_name
-    if not asset_name:
-        asset_name = market.get_asset_name(transaction.ticker)
-    
-    # 2. FX Rate (Fetch if non-ILS)
-    fx_rate = transaction.fx_rate
-    if not fx_rate:
-        if transaction.currency == "ILS":
-            fx_rate = Decimal("1.0")
-        else:
-            fx_rate = market.get_historical_fx(transaction.currency, transaction.date)
-    
-    # 3. Calculate ILS value
-    # Value at time of trade = price * shares * fx_rate
-    ils_value = transaction.price * transaction.shares * fx_rate
-    
-    return crud.create_transaction(db, transaction, asset_name, fx_rate, ils_value)
+    try:
+        # 1. Asset Name (Fetch if missing)
+        asset_name = transaction.asset_name
+        if not asset_name:
+            if transaction.ticker.upper() == "CASH":
+                asset_name = "Cash"
+            else:
+                asset_name = market.get_asset_name(transaction.ticker)
+        
+        # 2. FX Rate (Fetch if non-ILS)
+        fx_rate = transaction.fx_rate
+        if not fx_rate:
+            if transaction.currency == "ILS":
+                fx_rate = Decimal("1.0")
+            else:
+                fx_rate = market.get_historical_fx(transaction.currency, transaction.date)
+        
+        # 3. Calculate ILS value
+        # For non-asset transactions (DEPOSIT, WITHDRAW, DIVIDEND, INTEREST), 
+        # shares might be 0 or 1, and price is the total amount.
+        # For BUY/SELL, it's price * shares.
+        calc_shares = transaction.shares
+        if transaction.type in ["DEPOSIT", "WITHDRAW", "DIVIDEND", "INTEREST"] and calc_shares == 0:
+            calc_shares = Decimal("1.0")
+            
+        ils_value = transaction.price * calc_shares * fx_rate
+        
+        return crud.create_transaction(db, transaction, asset_name, fx_rate, ils_value)
+    except Exception as e:
+        import traceback
+        print(f"ERROR creating transaction: {e}")
+        print(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.delete("/{transaction_id}")
 def delete_transaction(transaction_id: int, db: Session = Depends(get_db)):

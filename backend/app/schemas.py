@@ -33,6 +33,20 @@ class Position(BaseModel):
     ticker: str
     shares: Decimal
     average_cost: Decimal
+    current_price: Decimal
+    market_value: Decimal
+    unrealized_pnl: Decimal
+    day_change: Decimal
 
 class PortfolioSummary(BaseModel):
+    total_value_ils: Decimal
+    unrealized_pnl_ils: Decimal
+    realized_pnl_ils: Decimal
+    total_pnl_ils: Decimal
+    day_change_ils: Decimal
+    day_change_pct: Decimal
+    cash_balance_ils: Decimal
+
+class PortfolioResponse(BaseModel):
+    summary: PortfolioSummary
     positions: List[Position]
