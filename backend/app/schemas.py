@@ -50,3 +50,13 @@ class PortfolioSummary(BaseModel):
 class PortfolioResponse(BaseModel):
     summary: PortfolioSummary
     positions: List[Position]
+
+class PortfolioHistoryPoint(BaseModel):
+    date: date
+    total_value_ils: Decimal
+
+    class Config:
+        from_attributes = True
+
+class PortfolioHistoryResponse(BaseModel):
+    points: List[PortfolioHistoryPoint]

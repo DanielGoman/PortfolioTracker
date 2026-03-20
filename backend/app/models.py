@@ -45,3 +45,9 @@ class SystemMetadata(Base):
     key = Column(String, primary_key=True, index=True)
     value = Column(String, nullable=False)
     last_updated = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+class PortfolioHistory(Base):
+    __tablename__ = "portfolio_history"
+
+    date = Column(Date, primary_key=True, index=True)
+    total_value_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False)
