@@ -157,3 +157,70 @@ class MarketService:
             
         db.commit()
         return True
+
+    @staticmethod
+    def get_historical_prices_batch(tickers: List[str], start_date: datetime.date, end_date: datetime.date) -> Dict[datetime.date, Dict[str, Decimal]]:
+        """Fetch historical prices for a list of tickers between two dates in a single yfinance download call."""
+        if not tickers:
+            return {}
+        
+        try:
+            # Clean and normalize tickers
+            tickers = [t.strip().upper() for t in tickers if t.strip()]
+            if not tickers:
+                return {}
+            
+            # yfinance end_date is exclusive, add 1 day to include end_date
+            actual_end = end_date + timedelta(days=1)
+            
+            data = yf.download(
+                " ".join(tickers),
+                start=start_date.strftime("%Y-%m-%d"),
+                end=actual_end.strftime("%Y-%m-%d"),
+                progress=False,
+                group_by='ticker'
+            )
+            
+            if data.empty:
+                return {}
+            
+            results = {}
+            for d in data.index:
+                d_date = d.date()
+                results[d_date] = {}
+                for ticker in tickers:
+                    try:
+                        # Handle both MultiIndex and simple columns
+                        if isinstance(data.columns, pd.MultiIndex):
+                            price = data[ticker]['Close'].loc[d]
+                        else:
+                            price = data['Close'].loc[d]
+                        
+                        if pd.notna(price):
+                            results[d_date][ticker] = Decimal(str(float(price)))
+                    except (KeyError, ValueError, AttributeError):
+                        continue
+            return results
+        except Exception as e:
+            print(f"Error fetching historical prices batch: {e}")
+            return {}
+
+    @staticmethod
+    def get_historical_fx_batch(currencies: List[str], start_date: datetime.date, end_date: datetime.date) -> Dict[datetime.date, Dict[str, Decimal]]:
+        """Fetch historical FX rates for multiple currencies to ILS."""
+        currencies = list(set([c.upper() for c in currencies if c.upper() != "ILS"]))
+        fx_tickers = [f"{c}ILS=X" for c in currencies]
+        
+        # We need some ticker to get the valid trading dates
+        proxy_tickers = fx_tickers if fx_tickers else ["USDILS=X"]
+        raw_prices = MarketService.get_historical_prices_batch(proxy_tickers, start_date, end_date)
+        
+        results = {}
+        for d_date, prices in raw_prices.items():
+            results[d_date] = {"ILS": Decimal("1.0")}
+            for ticker, price in prices.items():
+                if ticker.endswith("ILS=X"):
+                    currency = ticker.replace("ILS=X", "")
+                    results[d_date][currency] = price
+        
+        return results
