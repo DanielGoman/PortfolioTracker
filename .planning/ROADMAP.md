@@ -8,10 +8,15 @@
 **Goal:** Establish the source of truth with an immutable transaction ledger.
 
 - **Requirements:** TRNS-01, TRNS-02, TRNS-03, TRNS-04, TRNS-05, HOLD-01
+- **Plans:** 2 plans
 - **Success Criteria:**
   1. Backend can store and retrieve transactions with `Decimal` precision.
   2. CRUD endpoints for transactions are functional and verified.
   3. Current holdings can be calculated correctly from a sample transaction history.
+
+Plans:
+- [ ] 01-01-PLAN.md — Setup project structure, dependencies, and Transaction model.
+- [ ] 01-02-PLAN.md — Implement Transaction CRUD, Portfolio calculation, and yfinance integration.
 
 ### Phase 2: Holdings & Market Integration
 **Goal:** Integrate live market data and multi-currency conversion.
