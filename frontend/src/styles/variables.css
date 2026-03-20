@@ -1,0 +1,25 @@
+:root {
+  /* Background Colors */
+  --bg-main: #121212;
+  --bg-sidebar: #1e1e1e;
+  --bg-card: #242424;
+  --bg-hover: #2c2c2c;
+
+  /* Text Colors */
+  --text-primary: #e0e0e0;
+  --text-secondary: #a0a0a0;
+  --text-muted: #666666;
+
+  /* Accents & P&L */
+  --accent-mint: #00ffc2;
+  --pnl-up: #4caf50;
+  --pnl-down: #f44336;
+
+  /* UI Elements */
+  --border-color: #333333;
+  --sidebar-width: 260px;
+  --border-radius: 8px;
+  --transition-speed: 0.2s;
+
+  color-scheme: dark;
+}
