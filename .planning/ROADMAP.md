@@ -27,14 +27,23 @@ Plans:
   2. Live FX rates are used to convert non-ILS holdings to ILS.
   3. Portfolio summary metrics (Total Value, P&L) are calculated and accurate.
 
+Plans:
+- [x] 02-01-PLAN.md — Cash Transactions and Balance.
+- [x] 02-02-PLAN.md — Market Prices and Caching.
+- [x] 02-03-PLAN.md — Portfolio Summary and P&L.
+
 ### Phase 3: Dashboard & UI
 **Goal:** Build the minimal web frontend to visualize the portfolio.
 
 - **Requirements:** UI-01, UI-02, UI-03, UI-04, UI-05
+- **Plans:** 1 plan
 - **Success Criteria:**
   1. Dashboard displays total value, P&L, and allocation donut chart.
   2. Holdings table shows all current positions with live price data.
   3. User can add/delete transactions through the UI.
+
+Plans:
+- [ ] 03-01-PLAN.md — Scaffold Vite/TS project, Layout, Dashboard, and Transaction management.
 
 ### Phase 4: Portfolio History
 **Goal:** Implement time-series calculations and historical charts.
