@@ -9,11 +9,11 @@ Initial release focusing on core tracking, current holdings, and basic charting.
 
 ### Transaction Layer (TRNS)
 
-- [ ] **TRNS-01**: User can add a buy/sell transaction (ticker, asset name, shares, price, date, currency).
-- [ ] **TRNS-02**: User can view a list of all transactions, newest first.
-- [ ] **TRNS-03**: User can delete a transaction by ID.
-- [ ] **TRNS-04**: Backend ensures data integrity using SQLite and SQLAlchemy.
-- [ ] **TRNS-05**: Use `Decimal` types for all financial values (price, shares) to avoid precision errors.
+- [x] **TRNS-01**: User can add a buy/sell transaction (ticker, asset name, shares, price, date, currency).
+- [x] **TRNS-02**: User can view a list of all transactions, newest first.
+- [x] **TRNS-03**: User can delete a transaction by ID.
+- [x] **TRNS-04**: Backend ensures data integrity using SQLite and SQLAlchemy.
+- [x] **TRNS-05**: Use `Decimal` types for all financial values (price, shares) to avoid precision errors.
 
 ### Market Data & FX (MKT)
 
@@ -24,7 +24,7 @@ Initial release focusing on core tracking, current holdings, and basic charting.
 
 ### Portfolio State (HOLD)
 
-- [ ] **HOLD-01**: Calculate current holdings (positions) dynamically from transaction history.
+- [x] **HOLD-01**: Calculate current holdings (positions) dynamically from transaction history.
 - [ ] **HOLD-02**: Calculate average cost basis for each position.
 - [ ] **HOLD-03**: Calculate current value and unrealized P&L (absolute and percentage) for each position.
 - [ ] **HOLD-04**: Calculate total portfolio value and total P&L in ILS.
@@ -63,12 +63,12 @@ Initial release focusing on core tracking, current holdings, and basic charting.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TRNS-01 | Phase 1 | Pending |
-| TRNS-02 | Phase 1 | Pending |
-| TRNS-03 | Phase 1 | Pending |
-| TRNS-04 | Phase 1 | Pending |
-| TRNS-05 | Phase 1 | Pending |
-| HOLD-01 | Phase 1 | Pending |
+| TRNS-01 | Phase 1 | Complete |
+| TRNS-02 | Phase 1 | Complete |
+| TRNS-03 | Phase 1 | Complete |
+| TRNS-04 | Phase 1 | Complete |
+| TRNS-05 | Phase 1 | Complete |
+| HOLD-01 | Phase 1 | Complete |
 | MKT-01 | Phase 2 | Pending |
 | MKT-02 | Phase 2 | Pending |
 | MKT-03 | Phase 2 | Pending |

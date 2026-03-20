@@ -9,27 +9,27 @@ See: .planning/PROJECT.md (updated 2026-03-20)
 
 ## Status Summary
 
-- **Phase:** Phase 0 (Initialization)
-- **Progress:** 5% (Infrastructure setup)
-- **Status:** Planning complete. Ready to begin Phase 1.
+- **Phase:** Phase 1 (Core Transaction Layer)
+- **Progress:** 25% (Backend core complete)
+- **Status:** Phase 1 complete and verified. Ready to begin Phase 2.
 
 ## Recent Progress
 
 - **Today:**
   - Initialized project with `gsd:new-project`.
-  - Captured project vision in `PROJECT.md`.
-  - Defined workflow configuration in `config.json`.
-  - Performed domain research (Stack, Features, Architecture, Pitfalls).
-  - Defined v1 requirements in `REQUIREMENTS.md`.
-  - Created initial roadmap in `ROADMAP.md`.
+  - Completed Phase 1: Core Transaction Layer.
+  - Implemented Transaction model, SQLite storage, and CRUD API.
+  - Integrated `yfinance` for asset names and historical FX.
+  - Implemented dynamic holdings calculation in `/portfolio`.
+  - Verified Phase 1 requirements and success criteria.
 
 ## Next Action
 
-- **Task:** Run `/gsd:discuss-phase 1` to clarify the implementation details of the Core Transaction Layer.
+- **Task:** Run `/gsd:discuss-phase 2` to clarify the implementation details of Holdings & Market Integration (live prices and P&L).
 
 ## Session Continuity
 
-- **Current Goal:** Start Phase 1 (Core Transaction Layer).
+- **Current Goal:** Start Phase 2 (Holdings & Market Integration).
 - **In-Progress Work:** None.
 - **Immediate Blocks:** None.
 
