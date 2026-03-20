@@ -8,7 +8,7 @@ class Transaction(Base):
     id = Column(Integer, primary_key=True, index=True)
     ticker = Column(String, nullable=False, index=True)
     asset_name = Column(String, nullable=False)
-    type = Column(String, nullable=False)  # BUY or SELL
+    type = Column(String, nullable=False)  # BUY, SELL, DEPOSIT, WITHDRAW, DIVIDEND, INTEREST
     shares = Column(Numeric(18, 8, asdecimal=True), nullable=False)
     price = Column(Numeric(18, 4, asdecimal=True), nullable=False)
     currency = Column(String, nullable=False)
@@ -22,3 +22,10 @@ class Transaction(Base):
         if ticker:
             return ticker.upper()
         return ticker
+
+    @validates("type")
+    def validate_type(self, key, transaction_type):
+        allowed_types = {"BUY", "SELL", "DEPOSIT", "WITHDRAW", "DIVIDEND", "INTEREST"}
+        if transaction_type.upper() not in allowed_types:
+            raise ValueError(f"Invalid transaction type: {transaction_type}. Allowed: {allowed_types}")
+        return transaction_type.upper()
