@@ -479,7 +479,7 @@ const BuySellModal: React.FC<BuySellModalProps> = ({ onSuccess }) => {
           <DatePickerField label="Trade date" value={tradeDate} onChange={setTradeDate} />
 
           <div className="modal-footer">
-            <button type="button" className="btn secondary" onClick={closeModal}>
+            <button type="button" className="btn outline" onClick={closeModal}>
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={loading}>

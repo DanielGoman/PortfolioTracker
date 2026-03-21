@@ -23,7 +23,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.5;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -103,6 +104,11 @@ svg:focus {
   color: var(--accent-mint);
 }
 
+.sidebar-header h2 {
+  font-size: var(--font-size-title);
+  font-weight: 700;
+}
+
 .sidebar-nav {
   flex: 1;
   display: flex;
@@ -149,7 +155,7 @@ svg:focus {
 }
 
 .top-header {
-  padding: 1.5rem 2rem;
+  padding: var(--space-6) var(--space-8);
   border-bottom: 1px solid var(--border-color);
   background-color: var(--bg-main);
   flex-shrink: 0;
@@ -159,7 +165,7 @@ svg:focus {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  padding: 2rem;
+  padding: var(--space-8);
   overflow: visible;
 }
 
@@ -174,12 +180,12 @@ svg:focus {
 .transaction-controls {
   flex-shrink: 0;
   background-color: var(--bg-main);
-  padding-bottom: 1.5rem;
+  padding-bottom: var(--space-6);
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .txn-view-toggle {
@@ -299,11 +305,11 @@ svg:focus {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-  padding: 1.5rem;
+  padding: var(--space-6);
 }
 
 .card h3 {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -312,8 +318,8 @@ svg:focus {
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
 }
 
 .summary-card {
@@ -334,6 +340,16 @@ svg:focus {
 
 .summary-card.up .card-icon { color: var(--pnl-up); }
 .summary-card.down .card-icon { color: var(--pnl-down); }
+
+.summary-card.up .card-content .value,
+.summary-card.up .summary-inline-pct {
+  color: var(--pnl-up);
+}
+
+.summary-card.down .card-content .value,
+.summary-card.down .summary-inline-pct {
+  color: var(--pnl-down);
+}
 
 .card-content label {
   display: block;
@@ -357,7 +373,7 @@ svg:focus {
 .dashboard-main-grid {
   display: grid;
   grid-template-columns: 400px 1fr;
-  gap: 1.5rem;
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -379,7 +395,7 @@ svg:focus {
   top: 0;
   background-color: var(--bg-card);
   z-index: 5;
-  padding: 1rem;
+  padding: var(--space-4);
   border-bottom: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-weight: 500;
@@ -387,7 +403,7 @@ svg:focus {
 }
 
 .holdings-table td {
-  padding: 1.25rem 1rem;
+  padding: var(--space-5) var(--space-4);
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -471,6 +487,16 @@ svg:focus {
 .badge.dividend { background-color: rgba(255, 193, 7, 0.2); color: #ffc107; }
 .badge.interest { background-color: rgba(33, 150, 243, 0.2); color: #2196f3; }
 
+/*
+ * UI-10 button variant matrix (main.css + .btn base):
+ * — primary: .btn.primary
+ * — secondary: .btn.secondary
+ * — outline: .btn.outline (transparent + border; modal Cancel uses outline)
+ * — ghost: .btn.ghost
+ * — destructive: .btn.destructive
+ * — sidebar-soft: .btn-primary-soft, .btn-secondary-soft
+ * — icon-only / chrome: .btn.icon-btn, .icon-toggle, .btn-close (modal header dismiss)
+ */
 /* Buttons */
 .btn-delete {
   background: none;
@@ -526,6 +552,41 @@ svg:focus {
 
 .btn.destructive:hover {
   background-color: var(--pnl-down);
+}
+
+.btn.outline {
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.btn.outline:hover {
+  background-color: var(--bg-hover);
+}
+
+.btn.ghost {
+  background-color: transparent;
+  border: none;
+  color: var(--text-primary);
+}
+
+.btn.ghost:hover {
+  background-color: var(--bg-hover);
+}
+
+.btn-close {
+  padding: var(--space-2);
+  border-radius: var(--border-radius-sm);
+  color: var(--text-muted);
+  line-height: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-close:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-hover);
 }
 
 .form-error.inline-action-error {
@@ -852,7 +913,7 @@ svg:focus {
 }
 
 .modal-header {
-  padding: 1.5rem;
+  padding: var(--space-6);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
@@ -860,10 +921,10 @@ svg:focus {
 }
 
 .modal-form {
-  padding: 1.5rem;
+  padding: var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .form-group {
@@ -1153,7 +1214,7 @@ input:focus, select:focus {
 }
 
 .top-header h1 {
-  font-size: 1.5rem;
+  font-size: var(--font-size-page-title);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
@@ -1165,7 +1226,7 @@ input:focus, select:focus {
 }
 
 .card h3 {
-  font-size: 1.05rem;
+  font-size: var(--font-size-lg);
   letter-spacing: -0.01em;
 }
 
@@ -1402,8 +1463,8 @@ input:focus, select:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .list-page-title {
@@ -1445,7 +1506,14 @@ input:focus, select:focus {
 .btn.primary:focus-visible,
 .btn.secondary:focus-visible,
 .btn.destructive:focus-visible,
-.btn-sidebar-action:focus-visible {
+.btn.outline:focus-visible,
+.btn.ghost:focus-visible,
+.btn-sidebar-action:focus-visible,
+.btn-refresh:focus-visible,
+.txn-view-btn:focus-visible,
+.stepper-btn:focus-visible,
+.icon-toggle:focus-visible,
+.btn-close:focus-visible {
   outline: 2px solid var(--accent-mint);
   outline-offset: 2px;
 }

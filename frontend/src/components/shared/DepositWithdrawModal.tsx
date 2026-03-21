@@ -174,7 +174,7 @@ const DepositWithdrawModal: React.FC<DepositWithdrawModalProps> = ({ onSuccess }
           <DatePickerField label="Date" value={txDate} onChange={setTxDate} />
 
           <div className="modal-footer">
-            <button type="button" className="btn secondary" onClick={closeModal}>
+            <button type="button" className="btn outline" onClick={closeModal}>
               Cancel
             </button>
             <button type="submit" className="btn primary" disabled={loading}>

@@ -38,7 +38,7 @@
 - [x] **UI-07**: Holdings table supports toggling **unrealized P&L** and **day change** between **ILS** and **% of invested capital**; one control toggles both; state persists for the **browser session**.
 - [x] **UI-08**: Portfolio history chart **x-axis** shows **month and year** (e.g. “Jan 2024”), not raw ISO strings or month-only ambiguity.
 - [x] **UI-09**: Transaction history **does not** show internal transaction IDs; section title is **“Transaction History”** without a live count in the heading.
-- [ ] **UI-10**: **Cross-app polish**: spacing, typography hierarchy, card/table styling, primary/secondary/destructive button distinction, consistent neutral + accent palette.
+- [x] **UI-10**: **Cross-app polish**: spacing, typography hierarchy, card/table styling, primary/secondary/destructive button distinction, consistent neutral + accent palette.
 - [x] **UI-11**: Buy/Sell flow: Yahoo **quote currency** shown read-only (show **ILA**, not **ILS** when mapping); symbol search by symbol/name; **shares** steppers ±1 only on shares; **empty defaults** for numeric fields; **styled date picker** (e.g. `react-datepicker`); optional commission; on **Sell**, optional tax with default from settings (overridable).
 
 ## Future requirements (deferred)
@@ -63,7 +63,7 @@
 | LIST-01, LIST-02 (API + persistence) | Phase 6 | Verified (backend tests) |
 | LIST-01, LIST-02 (dedicated views) | Phase 7 | Verified (UI + Vitest regression) |
 | UI-06, UI-07, UI-08, UI-09, UI-11 | Phase 7 | Verified (UI + Vitest regression) |
-| UI-10 + regression verification | Phase 8 | Pending |
+| UI-10 + regression verification | Phase 8 | Implemented (UAT pending human) |
 
 ---
-*Last updated: 2026-03-21 — Phase 7 execute: UI REQ checkboxes + chart locale + frontend tests*
+*Last updated: 2026-03-21 — Phase 8 execute: UI-10 checked; UAT pending human sign-off*
