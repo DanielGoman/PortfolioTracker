@@ -18,7 +18,9 @@
   /* UI Elements */
   --border-color: #333333;
   --sidebar-width: 260px;
-  --border-radius: 8px;
+  --border-radius: 10px;
+  --border-radius-sm: 6px;
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.35);
   --transition-speed: 0.2s;
 
   color-scheme: dark;

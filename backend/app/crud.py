@@ -18,6 +18,8 @@ def create_transaction(db: Session, transaction: schemas.TransactionCreate, asse
         currency=transaction.currency,
         fx_rate=fx_rate,
         ils_value=ils_value,
+        commission=transaction.commission,
+        tax=transaction.tax,
         date=transaction.date
     )
     db.add(db_transaction)
@@ -94,6 +96,60 @@ def set_splits_cache_refreshed_at(db: Session, ticker: str, when: datetime) -> N
     else:
         db.add(models.SystemMetadata(key=key, value=iso))
     db.commit()
+
+
+def get_setting_value(db: Session, key: str) -> Optional[str]:
+    row = db.query(models.AppSetting).filter(models.AppSetting.key == key).first()
+    return row.value if row else None
+
+
+def set_setting_value(db: Session, key: str, value: str) -> None:
+    row = db.query(models.AppSetting).filter(models.AppSetting.key == key).first()
+    if row:
+        row.value = value
+    else:
+        db.add(models.AppSetting(key=key, value=value))
+    db.commit()
+
+
+def list_tickers_for_kind(db: Session, list_kind: str) -> List[str]:
+    rows = (
+        db.query(models.TickerListEntry)
+        .filter(models.TickerListEntry.list_kind == list_kind)
+        .order_by(models.TickerListEntry.ticker)
+        .all()
+    )
+    return [r.ticker.strip().upper() for r in rows]
+
+
+def add_ticker_to_list(db: Session, list_kind: str, ticker: str) -> models.TickerListEntry:
+    sym = ticker.strip().upper()
+    existing = (
+        db.query(models.TickerListEntry)
+        .filter(
+            models.TickerListEntry.list_kind == list_kind,
+            models.TickerListEntry.ticker == sym,
+        )
+        .first()
+    )
+    if existing:
+        return existing
+    row = models.TickerListEntry(ticker=sym, list_kind=list_kind)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def remove_ticker_from_list(db: Session, list_kind: str, ticker: str) -> bool:
+    sym = ticker.strip().upper()
+    q = db.query(models.TickerListEntry).filter(
+        models.TickerListEntry.list_kind == list_kind,
+        models.TickerListEntry.ticker == sym,
+    )
+    n = q.delete(synchronize_session=False)
+    db.commit()
+    return n > 0
 
 
 def get_cash_balance(db: Session) -> Decimal:

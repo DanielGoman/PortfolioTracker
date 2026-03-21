@@ -13,6 +13,7 @@ from ...services.transaction_validation import (
     verify_buy_sell_price,
     TransactionPriceVerificationError,
 )
+from ...services.txn_ils import compute_ils_value
 from decimal import Decimal
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -73,11 +74,12 @@ def create_transaction(transaction: schemas.TransactionCreate, db: Session = Dep
 
         # 1. Asset Name (Fetch if missing)
         asset_name = transaction.asset_name
+        tt = (transaction.type or "").upper()
         if not asset_name:
-            if transaction.ticker.upper() == "CASH":
-                asset_name = "Cash"
+            if transaction.ticker and transaction.ticker.upper() == "CASH":
+                asset_name = "Deposit" if tt == "DEPOSIT" else "Withdrawal" if tt == "WITHDRAW" else "Cash"
             else:
-                asset_name = market.get_asset_name(transaction.ticker)
+                asset_name = market.get_asset_name(transaction.ticker or "")
 
         # 2. FX Rate (ILA agorot: fx 1.0; USD: historical to ILS)
         fx_rate = transaction.fx_rate
@@ -87,18 +89,8 @@ def create_transaction(transaction: schemas.TransactionCreate, db: Session = Dep
             else:
                 fx_rate = market.get_historical_fx(transaction.currency, transaction.date)
 
-        # 3. ILS value (shekels): ILA price is agorot → divide by 100
-        calc_shares = transaction.shares
-        if transaction.type in ["DEPOSIT", "WITHDRAW"]:
-            # Amount is always the total in `price`; ignore shares so UI mistakes don't multiply cash.
-            calc_shares = Decimal("1.0")
-        elif transaction.type in ["DIVIDEND", "INTEREST"] and calc_shares == 0:
-            calc_shares = Decimal("1.0")
-
-        if transaction.currency == "ILA":
-            ils_value = (transaction.price / Decimal(100)) * calc_shares * fx_rate
-        else:
-            ils_value = transaction.price * calc_shares * fx_rate
+        # 3. ILS value (shekels), including commission / tax semantics
+        ils_value = compute_ils_value(transaction, fx_rate)
 
         db_transaction = crud.create_transaction(db, transaction, asset_name, fx_rate, ils_value)
         

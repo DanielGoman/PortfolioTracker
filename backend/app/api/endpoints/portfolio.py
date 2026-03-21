@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from typing import Dict
+from typing import Dict, List, Tuple
 from ... import crud, schemas, models
 from ...currency import quote_native_to_ils_per_share
 from ...database import SessionLocal
 from ...services.history import HistoryService
 from ...services.market import MarketService
 from ...services.split_adjustment import cumulative_split_ratio
+from ...services.dividends import sync_dividends_for_tickers
 from decimal import Decimal
 from datetime import date, timedelta
 
@@ -20,20 +21,30 @@ def get_db():
     finally:
         db.close()
 
-@router.get("/", response_model=schemas.PortfolioResponse)
-def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
-    """Calculate comprehensive portfolio summary including P&L and Day Change."""
-    # Process transactions in chronological order for correct average cost calculation
-    transactions = db.query(models.Transaction).order_by(models.Transaction.date, models.Transaction.id).all()
 
-    equity_tickers = sorted(
-        {t.ticker.upper() for t in transactions if t.ticker and t.ticker.upper() != "CASH"}
-    )
-    split_warnings = MarketService.ensure_splits_cached(db, equity_tickers)
+def _raw_positive_equity_tickers(transactions) -> List[str]:
+    """Tickers with positive raw share count (for yfinance dividend matching)."""
+    m: Dict[str, Decimal] = {}
+    for t in transactions:
+        sym = (t.ticker or "").strip().upper()
+        if not sym or sym == "CASH":
+            continue
+        if t.type == "BUY":
+            m[sym] = m.get(sym, Decimal("0")) + t.shares
+        elif t.type == "SELL":
+            m[sym] = m.get(sym, Decimal("0")) - t.shares
+    return sorted(k for k, v in m.items() if v > 0)
 
+
+def _replay_ledger(
+    db: Session, transactions, today: date
+) -> Tuple[Dict[str, Dict], Decimal, Decimal, Decimal, Decimal]:
+    """Positions, realized P&L, net deposit−withdraw capital, gross deposits, gross withdrawals."""
     positions_data: Dict[str, Dict] = {}
     realized_pnl_ils = Decimal("0")
-    today = date.today()
+    invested_capital_ils = Decimal("0")
+    total_deposits_ils = Decimal("0")
+    total_withdrawals_ils = Decimal("0")
 
     for t in transactions:
         ticker = t.ticker
@@ -41,13 +52,12 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
             positions_data[ticker] = {
                 "shares": Decimal("0"),
                 "avg_cost_ils": Decimal("0"),
-                "currency": t.currency
+                "currency": t.currency,
             }
         else:
-            # Always use the most recent currency for the asset
             if t.ticker != "CASH":
                 positions_data[ticker]["currency"] = t.currency
-        
+
         if t.type == "BUY":
             eff_shares = t.shares
             if ticker != "CASH":
@@ -55,14 +65,12 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
                 eff_shares = t.shares * f
             new_shares = positions_data[ticker]["shares"] + eff_shares
             if new_shares > 0:
-                # average cost = (old total cost + new total cost) / new total shares
                 old_total_cost = positions_data[ticker]["shares"] * positions_data[ticker]["avg_cost_ils"]
                 new_total_cost = t.ils_value
                 positions_data[ticker]["avg_cost_ils"] = (old_total_cost + new_total_cost) / new_shares
             positions_data[ticker]["shares"] = new_shares
 
         elif t.type == "SELL":
-            # Proceeds and cost basis are both in shekels (ils_value matches native*fx for USD/ILA)
             eff_shares = t.shares
             if ticker != "CASH":
                 f = cumulative_split_ratio(db, ticker, t.date, today)
@@ -71,25 +79,65 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
             buy_value_ils = eff_shares * positions_data[ticker]["avg_cost_ils"]
             realized_pnl_ils += sell_value_ils - buy_value_ils
             positions_data[ticker]["shares"] -= eff_shares
-            
+
             if positions_data[ticker]["shares"] <= 0:
                 positions_data[ticker]["shares"] = Decimal("0")
                 positions_data[ticker]["avg_cost_ils"] = Decimal("0")
-        
+
         elif t.type == "DIVIDEND":
             realized_pnl_ils += t.ils_value
-            
-    # Identify tickers and currencies for market data update
+
+        if t.type == "DEPOSIT":
+            invested_capital_ils += t.ils_value
+            total_deposits_ils += t.ils_value
+        elif t.type == "WITHDRAW":
+            invested_capital_ils -= t.ils_value
+            total_withdrawals_ils += t.ils_value
+
+    return positions_data, realized_pnl_ils, invested_capital_ils, total_deposits_ils, total_withdrawals_ils
+
+
+@router.get("/", response_model=schemas.PortfolioResponse)
+def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
+    """Calculate comprehensive portfolio summary including P&L and Day Change."""
+    transactions = db.query(models.Transaction).order_by(models.Transaction.date, models.Transaction.id).all()
+
+    equity_tickers = sorted(
+        {t.ticker.upper() for t in transactions if t.ticker and t.ticker.upper() != "CASH"}
+    )
+    split_warnings = MarketService.ensure_splits_cached(db, equity_tickers)
+
+    today = date.today()
+
+    fav_rows = db.query(models.TickerListEntry).filter(models.TickerListEntry.list_kind == "favorite").all()
+    watch_rows = db.query(models.TickerListEntry).filter(models.TickerListEntry.list_kind == "watchlist").all()
+    fav_set = {r.ticker.strip().upper() for r in fav_rows}
+    watch_set = {r.ticker.strip().upper() for r in watch_rows}
+
+    positions_data, realized_pnl_ils, invested_capital_ils, total_deposits_ils, total_withdrawals_ils = (
+        _replay_ledger(db, transactions, today)
+    )
+
     active_tickers = [ticker for ticker, data in positions_data.items() if data["shares"] > 0]
     currencies = set(data["currency"] for ticker, data in positions_data.items() if data["shares"] > 0)
     _no_fx_ticker = frozenset({"ILS", "ILA"})
     fx_tickers = [f"{c}ILS=X" for c in currencies if c not in _no_fx_ticker]
-    
-    # Trigger market data update ONLY if refresh is requested
+
     if refresh:
         MarketService.update_prices_cache(db, active_tickers + fx_tickers)
-        # Persisted chart series must match live valuation (e.g. after ILA quote-unit fixes).
+        sync_dividends_for_tickers(db, _raw_positive_equity_tickers(transactions))
         HistoryService.recalculate_history(db)
+        transactions = db.query(models.Transaction).order_by(models.Transaction.date, models.Transaction.id).all()
+        equity_tickers = sorted(
+            {t.ticker.upper() for t in transactions if t.ticker and t.ticker.upper() != "CASH"}
+        )
+        split_warnings = MarketService.ensure_splits_cached(db, equity_tickers)
+        positions_data, realized_pnl_ils, invested_capital_ils, total_deposits_ils, total_withdrawals_ils = (
+            _replay_ledger(db, transactions, today)
+        )
+        active_tickers = [ticker for ticker, data in positions_data.items() if data["shares"] > 0]
+        currencies = set(data["currency"] for ticker, data in positions_data.items() if data["shares"] > 0)
+        fx_tickers = [f"{c}ILS=X" for c in currencies if c not in _no_fx_ticker]
     
     # Fetch all current prices from DB (Cache)
     all_market_tickers = active_tickers + fx_tickers
@@ -136,6 +184,7 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         total_unrealized_pnl_ils += unrealized_pnl_ils
         total_day_change_ils += day_change_ils
         
+        t_u = ticker.strip().upper()
         result_positions.append(
             schemas.Position(
                 ticker=ticker,
@@ -146,6 +195,8 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
                 unrealized_pnl=unrealized_pnl_ils,
                 day_change=day_change_ils,
                 split_adjusted=(ticker != "CASH"),
+                is_favorite=t_u in fav_set,
+                on_watchlist=t_u in watch_set,
             )
         )
     
@@ -164,7 +215,10 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         total_pnl_ils=total_pnl_ils,
         day_change_ils=total_day_change_ils,
         day_change_pct=day_change_pct,
-        cash_balance_ils=cash_balance_ils
+        cash_balance_ils=cash_balance_ils,
+        invested_capital_ils=invested_capital_ils,
+        total_deposits_ils=total_deposits_ils,
+        total_withdrawals_ils=total_withdrawals_ils,
     )
     
     return schemas.PortfolioResponse(

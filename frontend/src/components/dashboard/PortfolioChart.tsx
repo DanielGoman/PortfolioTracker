@@ -11,12 +11,70 @@ import {
 } from 'recharts';
 import { fetchPortfolioHistory } from '../../api/client';
 import type { HistoryPoint } from '../../api/client';
-import { formatIls } from '../../utils/currencyFormat';
+import { formatIlsParts } from '../../utils/currencyFormat';
+import { CurrencyPartsText } from '../shared/CurrencyPartsText';
 
 const ranges = ['1M', '3M', 'YTD', '1Y', 'ALL'];
 
+/** en-US month + year — shared by XAxis tickFormatter and month-boundary tick selection (UI-08). */
+export function formatChartXAxisDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
 /** Once per browser tab session: rebuild persisted history (fixes stale rows after valuation logic changes). */
 const HISTORY_RECALC_SESSION_KEY = 'pt_portfolio_history_recalc_v2';
+
+function PortfolioTooltip({
+  active,
+  payload,
+  label,
+  viewMode,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ value?: unknown }>;
+  label?: unknown;
+  viewMode: 'ILS' | '%' | 'PnL';
+}) {
+  if (!active || !payload?.length) return null;
+  const value = Number(payload[0].value);
+  let labelLine: string;
+  if (label != null && label !== '') {
+    const date = new Date(String(label));
+    labelLine = !isNaN(date.getTime())
+      ? date.toLocaleDateString('en-US', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : String(label);
+  } else {
+    labelLine = '';
+  }
+  const seriesName =
+    viewMode === 'ILS' ? 'Value' : viewMode === 'PnL' ? 'P&L' : 'Growth';
+  return (
+    <div
+      className="portfolio-chart-tooltip"
+      style={{
+        backgroundColor: 'var(--bg-card)',
+        border: '1px solid var(--border-color)',
+        borderRadius: 'var(--border-radius-sm)',
+        color: 'var(--text-primary)',
+        padding: '0.75rem',
+      }}
+    >
+      <p className="portfolio-chart-tooltip-label">{labelLine}</p>
+      <p className="portfolio-chart-tooltip-value">
+        {seriesName}:{' '}
+        {viewMode === '%' ? (
+          `${Number(value).toFixed(2)}%`
+        ) : (
+          <CurrencyPartsText parts={formatIlsParts(Number(value), { maximumFractionDigits: 0 })} />
+        )}
+      </p>
+    </div>
+  );
+}
 
 export type PortfolioChartProps = { historyReloadKey?: number };
 
@@ -101,29 +159,27 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
   const formatYAxis = (value: number) => {
     if (viewMode === 'ILS' || viewMode === 'PnL') {
       const abs = Math.abs(value);
-      if (abs >= 1000) return `ILS ${(value / 1000).toFixed(0)}k`;
-      return `ILS ${value.toFixed(0)}`;
+      if (abs >= 1000) return `₪${(value / 1000).toFixed(0)}k`;
+      return `₪${value.toFixed(0)}`;
     }
     return `${value.toFixed(1)}%`;
   };
 
-  const formatXAxis = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-GB', { month: 'short' });
-  };
+  const formatXAxis = (dateStr: string) => formatChartXAxisDate(dateStr);
 
-  // Custom function to only show a tick if the month changes
+  // Custom function to only show a tick if the month changes (same locale as formatXAxis)
   const getCustomTicks = (dataList: typeof processedData) => {
     const ticks: string[] = [];
     let currentMonth = '';
-    
+
     dataList.forEach((point) => {
-      const pointMonth = new Date(point.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+      const pointMonth = formatChartXAxisDate(point.date);
       if (pointMonth !== currentMonth) {
         ticks.push(point.date);
         currentMonth = pointMonth;
       }
     });
-    
+
     return ticks;
   };
 
@@ -149,7 +205,7 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
               className={`toggle-btn ${viewMode === 'ILS' ? 'active' : ''}`}
               onClick={() => setViewMode('ILS')}
             >
-              ILS
+              <span className="currency-glyph-lg">₪</span>
             </button>
             <button
               className={`toggle-btn ${viewMode === '%' ? 'active' : ''}`}
@@ -169,7 +225,7 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
 
       <div className="chart-wrapper" style={{ height: '300px', width: '100%' }}>
         {loading && data.length === 0 ? (
-          <div className="chart-loading">Loading historical data...</div>
+          <div className="chart-loading">Loading historical data…</div>
         ) : data.length === 0 ? (
           <div className="chart-loading">No historical data available.</div>
         ) : processedData.length === 0 ? (
@@ -179,17 +235,21 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
             <AreaChart data={processedData} style={{ outline: 'none' }}>
               <defs>
                 <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#00ffc2" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#00ffc2" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--accent-mint)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="var(--accent-mint)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#2d2d2d" vertical={false} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--border-color)"
+                vertical={false}
+              />
               {viewMode === 'PnL' && (
-                <ReferenceLine y={0} stroke="#666" strokeDasharray="4 4" />
+                <ReferenceLine y={0} stroke="var(--text-muted)" strokeDasharray="4 4" />
               )}
               <XAxis
                 dataKey="date"
-                stroke="#888"
+                stroke="var(--text-secondary)"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
@@ -197,7 +257,7 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
                 tickFormatter={formatXAxis}
               />
               <YAxis
-                stroke="#888"
+                stroke="var(--text-secondary)"
                 fontSize={12}
                 tickLine={false}
                 axisLine={false}
@@ -205,42 +265,19 @@ export const PortfolioChart: React.FC<PortfolioChartProps> = ({
                 domain={['auto', 'auto']}
               />
               <Tooltip
-                contentStyle={{
-                  backgroundColor: '#1a1a1a',
-                  border: '1px solid #333',
-                  borderRadius: '8px',
-                  color: '#fff',
-                }}
-                itemStyle={{ color: '#00ffc2' }}
-                labelFormatter={(label) => {
-                  if (label) {
-                    const date = new Date(label);
-                    if (!isNaN(date.getTime())) {
-                      return date.toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric'
-                      });
-                    }
-                  }
-                  return label;
-                }}
-                formatter={(value: any) => [
-                  viewMode === '%'
-                    ? `${Number(value).toFixed(2)}%`
-                    : formatIls(Number(value), { maximumFractionDigits: 0 }),
-                  viewMode === 'ILS'
-                    ? 'Value'
-                    : viewMode === 'PnL'
-                      ? 'P&L'
-                      : 'Growth',
-                ]}
-                labelStyle={{ color: '#888', marginBottom: '4px' }}
+                content={(props) => (
+                  <PortfolioTooltip
+                    active={props.active}
+                    payload={props.payload as ReadonlyArray<{ value?: unknown }> | undefined}
+                    label={props.label}
+                    viewMode={viewMode}
+                  />
+                )}
               />
               <Area
                 type="monotone"
                 dataKey="displayValue"
-                stroke="#00ffc2"
+                stroke="var(--accent-mint)"
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#colorValue)"

@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import type { Position } from '../../api/client';
 import { transformHoldings } from '../../utils/allocation';
-import { formatIls } from '../../utils/currencyFormat';
+import { formatIlsParts } from '../../utils/currencyFormat';
+import { CurrencyPartsText } from '../shared/CurrencyPartsText';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 
 interface AllocationDonutProps {
@@ -9,24 +10,39 @@ interface AllocationDonutProps {
 }
 
 const COLORS = [
-  '#00ffc2', // Mint (Primary)
-  '#3b82f6', // Blue
-  '#8b5cf6', // Purple
-  '#ec4899', // Pink
-  '#f97316', // Orange
-  '#eab308', // Yellow
-  '#22c55e', // Green
-  '#06b6d4', // Cyan
-  '#f43f5e', // Red
-  '#a855f7', // Indigo
-  '#4b5563'  // Gray (Other)
+  '#00ffc2',
+  '#3b82f6',
+  '#8b5cf6',
+  '#ec4899',
+  '#f97316',
+  '#eab308',
+  '#22c55e',
+  '#06b6d4',
+  '#f43f5e',
+  '#a855f7',
+  '#4b5563',
 ];
+
+type SliceRow = { name: string; value: number };
+
+interface AllocationTooltipProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: SliceRow }>;
+}
+
+function AllocationTooltip({ active, payload }: AllocationTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload as SliceRow;
+  const v = Number(row.value);
+  return (
+    <div className="allocation-tooltip-plain">
+      {row.name}: <CurrencyPartsText parts={formatIlsParts(v, { maximumFractionDigits: 0 })} />
+    </div>
+  );
+}
 
 const AllocationDonut: React.FC<AllocationDonutProps> = ({ positions }) => {
   const data = useMemo(() => transformHoldings(positions), [positions]);
-
-  const formatCurrency = (val: number) => 
-    formatIls(val, { maximumFractionDigits: 0 });
 
   if (data.length === 0) {
     return (
@@ -40,8 +56,8 @@ const AllocationDonut: React.FC<AllocationDonutProps> = ({ positions }) => {
   return (
     <div className="card chart-card">
       <h3>Asset Allocation</h3>
-      <div style={{ width: '100%', height: 300 }}>
-        <ResponsiveContainer>
+      <div className="allocation-chart-wrap">
+        <ResponsiveContainer width="100%" height={300}>
           <PieChart style={{ outline: 'none' }}>
             <Pie
               data={data}
@@ -58,16 +74,8 @@ const AllocationDonut: React.FC<AllocationDonutProps> = ({ positions }) => {
                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
               ))}
             </Pie>
-            <Tooltip 
-              formatter={(value: any) => [formatCurrency(Number(value)), 'Value']}
-              contentStyle={{ backgroundColor: '#242424', borderColor: '#333', color: '#e0e0e0' }}
-            />
-            <Legend 
-              layout="vertical" 
-              align="right" 
-              verticalAlign="middle"
-              wrapperStyle={{ paddingLeft: '20px', color: '#e0e0e0' }}
-            />
+            <Tooltip content={<AllocationTooltip />} />
+            <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ paddingLeft: '20px', color: '#e0e0e0' }} />
           </PieChart>
         </ResponsiveContainer>
       </div>

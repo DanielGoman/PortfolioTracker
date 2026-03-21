@@ -64,6 +64,9 @@ def test_portfolio_summary_calculations(client, test_db):
         data = response.json()
         
         summary = data["summary"]
+        assert Decimal(str(summary["invested_capital_ils"])) == Decimal("20000.0")
+        assert Decimal(str(summary["total_deposits_ils"])) == Decimal("20000.0")
+        assert Decimal(str(summary["total_withdrawals_ils"])) == Decimal("0")
         assert Decimal(str(summary["realized_pnl_ils"])) == Decimal("392.5")
         assert Decimal(str(summary["unrealized_pnl_ils"])) == Decimal("2002.5")
         # Stock 10260 ILS + cash 12135 (20k - buys + sell proceeds)

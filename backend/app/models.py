@@ -15,6 +15,8 @@ class Transaction(Base):
     currency = Column(String, nullable=False)
     fx_rate = Column(Numeric(18, 6, asdecimal=True), nullable=False)
     ils_value = Column(Numeric(18, 4, asdecimal=True), nullable=False)
+    commission = Column(Numeric(18, 4, asdecimal=True), nullable=True)
+    tax = Column(Numeric(18, 4, asdecimal=True), nullable=True)
     date = Column(Date, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
 
@@ -54,6 +56,27 @@ class PortfolioHistory(Base):
     total_value_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False)
     # Realized + unrealized P&L (same accounting as portfolio summary), mark-to-market each day.
     total_pnl_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False, default=Decimal("0"))
+
+
+class AppSetting(Base):
+    """Key-value app settings (e.g. default_sell_tax_rate)."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String, primary_key=True, index=True)
+    value = Column(String, nullable=False)
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class TickerListEntry(Base):
+    """User-curated ticker lists: favorites and watchlist."""
+
+    __tablename__ = "ticker_list_entries"
+    __table_args__ = (UniqueConstraint("ticker", "list_kind", name="uq_ticker_list_kind"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticker = Column(String, nullable=False, index=True)
+    list_kind = Column(String, nullable=False, index=True)  # favorite | watchlist
 
 
 class StockSplit(Base):

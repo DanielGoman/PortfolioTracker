@@ -56,3 +56,51 @@ def run_sqlite_migrations() -> None:
                 )
             )
             conn.execute(text("CREATE INDEX ix_stock_splits_ticker ON stock_splits (ticker)"))
+
+    insp = inspect(engine)
+    if insp.has_table("transactions"):
+        cols = {c["name"] for c in insp.get_columns("transactions")}
+        with engine.begin() as conn:
+            if "commission" not in cols:
+                conn.execute(
+                    text("ALTER TABLE transactions ADD COLUMN commission NUMERIC(18,4)")
+                )
+            if "tax" not in cols:
+                conn.execute(text("ALTER TABLE transactions ADD COLUMN tax NUMERIC(18,4)"))
+
+    insp = inspect(engine)
+    if not insp.has_table("app_settings"):
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE app_settings (
+                        key VARCHAR NOT NULL PRIMARY KEY,
+                        value VARCHAR NOT NULL,
+                        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+            )
+
+    insp = inspect(engine)
+    if not insp.has_table("ticker_list_entries"):
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE ticker_list_entries (
+                        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                        ticker VARCHAR NOT NULL,
+                        list_kind VARCHAR NOT NULL,
+                        CONSTRAINT uq_ticker_list_kind UNIQUE (ticker, list_kind)
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text("CREATE INDEX ix_ticker_list_entries_ticker ON ticker_list_entries (ticker)")
+            )
+            conn.execute(
+                text("CREATE INDEX ix_ticker_list_entries_kind ON ticker_list_entries (list_kind)")
+            )

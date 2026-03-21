@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base, run_sqlite_migrations
-from .api.endpoints import transactions, portfolio, market
+from .api.endpoints import transactions, portfolio, market, settings, lists, search, stock
 
 # Initialize DB
 Base.metadata.create_all(bind=engine)
@@ -26,6 +26,10 @@ app.add_middleware(
 app.include_router(transactions.router, prefix="/api")
 app.include_router(portfolio.router, prefix="/api")
 app.include_router(market.router, prefix="/api")
+app.include_router(settings.router, prefix="/api")
+app.include_router(lists.router, prefix="/api")
+app.include_router(search.router, prefix="/api")
+app.include_router(stock.router, prefix="/api")
 
 @app.get("/health")
 def health_check():

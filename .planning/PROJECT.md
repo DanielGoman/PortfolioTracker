@@ -20,7 +20,7 @@ Users can see their real-time portfolio value, P&L, and asset allocation in a cl
 - **GET /api/search** for the transaction UI; split **Buy/Sell** vs **Deposit/Withdraw** flows; session **P&L / day-change %** toggle; chart **month+year** axis; transaction history presentation cleanup; **UI polish**.
 
 **Planning artifacts:** [.planning/REQUIREMENTS.md](REQUIREMENTS.md), [.planning/ROADMAP.md](ROADMAP.md) (Phases 6–8).  
-**Note:** Implementation may already exist on branch `general-improvements`; use phases for verification and any gaps.
+**Implementation stance:** **Brownfield only** — extend the existing app and the improvements already agreed (v1.1 requirements **plus** follow-on UX/API items from planning sessions). Do **not** start from scratch; close gaps, verify, and polish.
 
 ## Current state
 

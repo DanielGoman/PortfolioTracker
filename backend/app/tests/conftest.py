@@ -6,6 +6,9 @@ from ..database import Base
 from ..main import app
 from ..api.endpoints.transactions import get_db as get_db_trans
 from ..api.endpoints.portfolio import get_db as get_db_port
+from ..api.endpoints.settings import get_db as get_db_settings
+from ..api.endpoints.lists import get_db as get_db_lists
+from ..api.endpoints.stock import get_db as get_db_stock
 from unittest.mock import patch
 from decimal import Decimal
 
@@ -36,6 +39,9 @@ def client(test_db):
             pass
     app.dependency_overrides[get_db_trans] = override_get_db
     app.dependency_overrides[get_db_port] = override_get_db
+    app.dependency_overrides[get_db_settings] = override_get_db
+    app.dependency_overrides[get_db_lists] = override_get_db
+    app.dependency_overrides[get_db_stock] = override_get_db
     
     # Mock market service and skip live Yahoo price-bounds checks
     with patch("app.api.endpoints.transactions.market.get_asset_name", return_value="Mock Asset"), \

@@ -457,6 +457,120 @@ class MarketService:
         return out
 
     @staticmethod
+    def fetch_stock_detail(ticker: str) -> Dict[str, object]:
+        """
+        Snapshot of quote and company metadata from Yahoo/`yfinance` `.info`.
+        Values are in the instrument's quote currency unless noted.
+        """
+        sym = (ticker or "").strip().upper()
+        empty: Dict[str, object] = {
+            "ticker": sym,
+            "name": "",
+            "exchange": "",
+            "industry": "",
+            "sector": "",
+            "country": "",
+            "quote_currency": "",
+            "current_price": None,
+            "previous_close": None,
+            "day_change": None,
+            "day_change_pct": None,
+            "market_cap": None,
+            "week_52_high": None,
+            "week_52_low": None,
+            "description": "",
+        }
+        if not sym or sym == "CASH":
+            return empty
+
+        try:
+            t = yf.Ticker(sym)
+            info = t.info
+            if not info or not isinstance(info, dict):
+                info = {}
+        except Exception as e:
+            logger.warning("yfinance info failed for %s: %s", sym, e)
+            info = {}
+
+        def to_dec(val) -> Optional[Decimal]:
+            if val is None:
+                return None
+            try:
+                f = float(val)
+                if isinstance(val, float) and pd.isna(f):
+                    return None
+                return Decimal(str(f))
+            except (TypeError, ValueError):
+                return None
+
+        name = info.get("longName") or info.get("shortName") or sym
+        cur = info.get("regularMarketPrice") or info.get("currentPrice") or info.get("postMarketPrice")
+        prev = info.get("previousClose") or info.get("regularMarketPreviousClose")
+        chg = info.get("regularMarketChange")
+        chgp = info.get("regularMarketChangePercent")
+        if chgp is not None:
+            try:
+                chgp = float(chgp)
+                if isinstance(info.get("regularMarketChangePercent"), str) and "%" in str(
+                    info.get("regularMarketChangePercent")
+                ):
+                    pass
+            except (TypeError, ValueError):
+                chgp = None
+        if chg is None and cur is not None and prev is not None:
+            try:
+                chg = float(cur) - float(prev)
+            except (TypeError, ValueError):
+                chg = None
+        if chgp is None and prev not in (None, 0) and chg is not None:
+            try:
+                chgp = (float(chg) / float(prev)) * 100.0
+            except (TypeError, ValueError, ZeroDivisionError):
+                chgp = None
+
+        desc = info.get("longBusinessSummary") or ""
+        if not isinstance(desc, str):
+            desc = str(desc) if desc else ""
+
+        qcur = info.get("currency") or info.get("financialCurrency") or ""
+        if isinstance(qcur, str):
+            qcur = qcur.strip().upper()
+        else:
+            qcur = ""
+
+        ex = info.get("fullExchangeName") or info.get("exchange") or ""
+        if not isinstance(ex, str):
+            ex = str(ex) if ex else ""
+
+        ind = info.get("industry") or ""
+        sec = info.get("sector") or ""
+        country = info.get("country") or ""
+        if not isinstance(ind, str):
+            ind = str(ind) if ind else ""
+        if not isinstance(sec, str):
+            sec = str(sec) if sec else ""
+        if not isinstance(country, str):
+            country = str(country) if country else ""
+
+        return {
+            "ticker": sym,
+            "name": str(name).strip() if name else sym,
+            "exchange": ex.strip(),
+            "industry": ind.strip(),
+            "sector": sec.strip(),
+            "country": country.strip(),
+            "quote_currency": qcur,
+            "current_price": to_dec(cur),
+            "previous_close": to_dec(prev),
+            "day_change": to_dec(chg),
+            "day_change_pct": to_dec(chgp),
+            "market_cap": to_dec(info.get("marketCap")),
+            "week_52_high": to_dec(info.get("fiftyTwoWeekHigh")),
+            "week_52_low": to_dec(info.get("fiftyTwoWeekLow")),
+            "description": desc.strip(),
+        }
+
+    @staticmethod
     def get_historical_fx_batch(currencies: List[str], start_date: datetime.date, end_date: datetime.date) -> Dict[datetime.date, Dict[str, Decimal]]:
         """Fetch historical FX rates for multiple currencies to ILS."""
         skip = frozenset({"ILS", "ILA"})

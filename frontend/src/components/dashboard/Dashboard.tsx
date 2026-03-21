@@ -70,7 +70,7 @@ const Dashboard: React.FC = () => {
         </button>
       </div>
 
-      <SummaryCards summary={data.summary} />
+      <SummaryCards summary={data.summary} positions={data.positions} />
 
       {data.warnings && data.warnings.length > 0 ? (
         <div className="portfolio-warnings card" role="status">
@@ -87,7 +87,7 @@ const Dashboard: React.FC = () => {
 
       <div className="dashboard-main-grid">
         <AllocationDonut positions={data.positions} />
-        <HoldingsTable positions={data.positions} />
+        <HoldingsTable positions={data.positions} summary={data.summary} />
       </div>
     </div>
   );

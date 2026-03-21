@@ -22,7 +22,14 @@ describe('API Client', () => {
   });
 
   it('fetchPortfolio should call the correct endpoint', async () => {
-    const mockData = { summary: {}, positions: [] };
+    const mockData = {
+      summary: {
+        invested_capital_ils: 0,
+        total_deposits_ils: 0,
+        total_withdrawals_ils: 0,
+      },
+      positions: [],
+    };
     vi.mocked(apiClient.get).mockResolvedValue({ data: mockData });
 
     const result = await fetchPortfolio();

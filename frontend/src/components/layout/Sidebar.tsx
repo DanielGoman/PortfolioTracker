@@ -1,42 +1,49 @@
 import React from 'react';
-import { LayoutDashboard, ScrollText } from 'lucide-react';
-import TransactionModal from '../shared/TransactionModal';
+import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, ScrollText, Star, Bookmark } from 'lucide-react';
+import BuySellModal from '../shared/BuySellModal';
+import DepositWithdrawModal from '../shared/DepositWithdrawModal';
 
 interface SidebarProps {
-  currentView: string;
-  onViewChange: (view: string) => void;
   onRefresh?: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ currentView, onViewChange, onRefresh }) => {
+const Sidebar: React.FC<SidebarProps> = ({ onRefresh }) => {
   return (
     <aside className="sidebar">
       <div className="sidebar-header">
         <h2>Portfolio</h2>
+        <p className="sidebar-tagline">Personal tracker</p>
       </div>
-      
+
       <div className="sidebar-actions">
-        <TransactionModal onSuccess={() => onRefresh && onRefresh()} />
+        <BuySellModal onSuccess={() => onRefresh && onRefresh()} />
+        <DepositWithdrawModal onSuccess={() => onRefresh && onRefresh()} />
       </div>
 
       <nav className="sidebar-nav">
-        <button 
-          className={`nav-item ${currentView === 'dashboard' ? 'active' : ''}`}
-          onClick={() => onViewChange('dashboard')}
-        >
+        <NavLink to="/" end className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
           <LayoutDashboard size={20} />
           <span>Dashboard</span>
-        </button>
-        <button 
-          className={`nav-item ${currentView === 'transactions' ? 'active' : ''}`}
-          onClick={() => onViewChange('transactions')}
+        </NavLink>
+        <NavLink
+          to="/transactions"
+          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
           <ScrollText size={20} />
           <span>Transactions</span>
-        </button>
+        </NavLink>
+        <NavLink to="/favorites" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <Star size={20} />
+          <span>Favorites</span>
+        </NavLink>
+        <NavLink to="/watchlist" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+          <Bookmark size={20} />
+          <span>Watchlist</span>
+        </NavLink>
       </nav>
       <div className="sidebar-footer">
-        <span className="version">v1.0.0</span>
+        <span className="version">v1.1.0</span>
       </div>
     </aside>
   );

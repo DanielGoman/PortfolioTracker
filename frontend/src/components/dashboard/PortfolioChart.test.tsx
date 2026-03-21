@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PortfolioChart } from './PortfolioChart';
+import { PortfolioChart, formatChartXAxisDate } from './PortfolioChart';
 import * as api from '../../api/client';
 
 // Mock ResizeObserver which is not available in JSDOM
@@ -38,6 +38,14 @@ const mockHistoryData = {
   ],
 };
 
+describe('formatChartXAxisDate (UI-08)', () => {
+  it('formats ISO date as en-US month short + year', () => {
+    const label = formatChartXAxisDate('2024-01-15');
+    expect(label).toContain('Jan');
+    expect(label).toContain('2024');
+  });
+});
+
 describe('PortfolioChart', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -74,11 +82,11 @@ describe('PortfolioChart', () => {
     });
   });
 
-  it('toggles view mode between ILS, %, and P&L', async () => {
+  it('toggles view mode between ₪, %, and P&L', async () => {
     render(<PortfolioChart />);
     await waitFor(() => expect(api.fetchPortfolioHistory).toHaveBeenCalled());
 
-    const ilsBtn = screen.getByText('ILS');
+    const ilsBtn = screen.getByRole('button', { name: '₪' });
     const pctBtn = screen.getByText('%');
     const pnlBtn = screen.getByRole('button', { name: /P&L/i });
 

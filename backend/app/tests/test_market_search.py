@@ -34,3 +34,14 @@ def test_market_search_api(client, test_db):
     assert data == [
         {"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ"}
     ]
+
+
+def test_api_search_endpoint(client, test_db):
+    """REQ API-01: canonical GET /api/search (not only /api/market/search)."""
+    fake = [{"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ"}]
+    with patch.object(MarketService, "search_symbols", return_value=fake):
+        r = client.get("/api/search?q=msft")
+    assert r.status_code == 200
+    assert r.json() == [
+        {"symbol": "MSFT", "name": "Microsoft Corporation", "exchange": "NASDAQ"}
+    ]

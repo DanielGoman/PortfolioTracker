@@ -16,15 +16,24 @@ import {
   Coins,
   Percent,
 } from 'lucide-react';
-import { formatIls, formatStoredPriceForDisplay } from '../../utils/currencyFormat';
+import {
+  displayQuoteCurrency,
+  formatIlsParts,
+  formatStoredPriceParts,
+} from '../../utils/currencyFormat';
+import { CurrencyPartsText } from '../shared/CurrencyPartsText';
+import ConfirmModal from '../shared/ConfirmModal';
 
 const TransactionList: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>('ALL');
   const [clearingAll, setClearingAll] = useState(false);
   const [txnView, setTxnView] = useState<TransactionViewMode>('raw');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
 
   const loadTransactions = useCallback(async () => {
     setLoading(true);
@@ -34,40 +43,40 @@ const TransactionList: React.FC = () => {
       setError(null);
     } catch (err) {
       console.error('Failed to fetch transactions:', err);
-      setError('Failed to load transaction history.');
+      setError("Couldn't load transaction history.");
     } finally {
       setLoading(false);
     }
   }, [txnView]);
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this transaction?')) return;
-    
+  const requestDelete = (id: number) => {
+    setActionError(null);
+    setConfirmDeleteId(id);
+  };
+
+  const runDelete = async () => {
+    if (confirmDeleteId == null) return;
+    const id = confirmDeleteId;
+    setConfirmDeleteId(null);
     try {
       await deleteTransaction(id);
-      setTransactions(prev => prev.filter(t => t.id !== id));
+      setTransactions((prev) => prev.filter((t) => t.id !== id));
     } catch (err) {
       console.error('Failed to delete transaction:', err);
-      alert('Failed to delete transaction.');
+      setActionError("Couldn't delete this transaction.");
     }
   };
 
-  const handleDeleteAll = async () => {
-    if (transactions.length === 0) return;
-    if (
-      !window.confirm(
-        'Delete ALL transactions? This cannot be undone. Portfolio history will be cleared.'
-      )
-    ) {
-      return;
-    }
+  const runDeleteAll = async () => {
+    setConfirmClearAllOpen(false);
     setClearingAll(true);
+    setActionError(null);
     try {
       await deleteAllTransactions();
       setTransactions([]);
     } catch (err) {
       console.error('Failed to delete all transactions:', err);
-      alert('Failed to delete all transactions.');
+      setActionError("Couldn't delete all transactions.");
     } finally {
       setClearingAll(false);
     }
@@ -82,7 +91,7 @@ const TransactionList: React.FC = () => {
     return transactions.filter(t => t.type === filterType);
   }, [transactions, filterType]);
 
-  const formatILS = (val: number) => formatIls(val);
+  const formatILS = (val: number) => <CurrencyPartsText parts={formatIlsParts(val)} />;
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -100,7 +109,7 @@ const TransactionList: React.FC = () => {
     return (
       <div className="loading-state">
         <RefreshCw className="spin" size={48} />
-        <p>Loading transactions...</p>
+        <p>Loading transactions…</p>
       </div>
     );
   }
@@ -117,6 +126,25 @@ const TransactionList: React.FC = () => {
 
   return (
     <div className="transaction-list-view">
+      {confirmDeleteId !== null ? (
+        <ConfirmModal
+          title="Delete transaction?"
+          message="This removes the transaction from your ledger. This cannot be undone."
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDeleteId(null)}
+          onConfirm={runDelete}
+        />
+      ) : null}
+      {confirmClearAllOpen ? (
+        <ConfirmModal
+          title="Delete all transactions?"
+          message="Every transaction will be removed and portfolio history will be cleared. This cannot be undone."
+          confirmLabel="Delete all"
+          onCancel={() => setConfirmClearAllOpen(false)}
+          onConfirm={runDeleteAll}
+        />
+      ) : null}
+
       <div className="transaction-controls">
         <div className="txn-view-toggle" role="group" aria-label="Transaction share display">
           <span className="txn-view-label">Display:</span>
@@ -155,10 +183,11 @@ const TransactionList: React.FC = () => {
         </div>
         
         <div className="transaction-controls-actions">
+          {actionError ? <div className="form-error inline-action-error">{actionError}</div> : null}
           <button
             type="button"
             className="btn-delete-all"
-            onClick={() => void handleDeleteAll()}
+            onClick={() => setConfirmClearAllOpen(true)}
             disabled={loading || clearingAll || transactions.length === 0}
             title="Remove every transaction"
           >
@@ -171,13 +200,13 @@ const TransactionList: React.FC = () => {
             disabled={loading}
           >
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
-            <span>{loading ? 'Refreshing...' : 'Refresh List'}</span>
+            <span>{loading ? 'Refreshing…' : 'Refresh List'}</span>
           </button>
         </div>
       </div>
 
       <div className="card table-card">
-        <h3>Transaction History ({filteredTransactions.length})</h3>
+        <h3>Transaction History</h3>
         <div className="table-wrapper">
           <table className="holdings-table">
             <thead>
@@ -188,14 +217,14 @@ const TransactionList: React.FC = () => {
                 <th>Shares</th>
                 <th>Price</th>
                 <th>Currency</th>
-                <th>Total (ILS)</th>
+                <th>Total (₪)</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="empty-state" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan={8} className="empty-state padded">
                     No transactions found matching your criteria.
                   </td>
                 </tr>
@@ -211,14 +240,18 @@ const TransactionList: React.FC = () => {
                       </span>
                     </td>
                     <td>{Number(t.shares).toLocaleString()}</td>
-                    <td>{formatStoredPriceForDisplay(t.price, t.currency)}</td>
-                    <td>{(t.currency || '').toUpperCase()}</td>
+                    <td>
+                      <CurrencyPartsText parts={formatStoredPriceParts(t.price, t.currency)} />
+                    </td>
+                    <td className="currency-code-cell">{displayQuoteCurrency(t.currency || 'USD')}</td>
                     <td>{formatILS(t.ils_value)}</td>
                     <td>
-                      <button 
-                        className="btn-delete" 
-                        onClick={() => handleDelete(t.id)}
-                        title="Delete Transaction"
+                      <button
+                        type="button"
+                        className="btn-delete"
+                        onClick={() => requestDelete(t.id)}
+                        title="Delete transaction"
+                        aria-label="Delete transaction"
                       >
                         <Trash2 size={16} />
                       </button>
