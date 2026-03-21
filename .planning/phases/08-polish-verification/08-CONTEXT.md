@@ -49,9 +49,8 @@ Deliver **UI-10**: cross-app **spacing**, **typography hierarchy**, **card/table
 - [.planning/ROADMAP.md](../../ROADMAP.md) — Phase 8 goal and success criteria
 - [.planning/phases/07-frontend-flows-holdings-chart-history/07-UAT.md](../07-frontend-flows-holdings-chart-history/07-UAT.md) — regression baseline patterns
 - `frontend/src/styles/variables.css` — theme tokens (`--accent-mint`, `--pnl-up`, `--pnl-down`, radii)
-- `frontend/src/index.css` or global Tailwind entry (if tokens are wired to `@theme`)
-- Shared UI: `frontend/src/components/ui/*` (shadcn-style buttons, cards, tables)
-- Layout/shell: sidebar and main content wrappers under `frontend/src/components/`
+- `frontend/src/styles/main.css` — app-wide layout, cards, tables, buttons (class-based; no `components/ui` layer)
+- Layout/shell: `frontend/src/components/layout/Sidebar.tsx`, `Layout.tsx`
 
 </canonical_refs>
 
