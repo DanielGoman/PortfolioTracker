@@ -82,3 +82,64 @@ def test_recalculate_history_empty(test_db: Session):
     HistoryService.recalculate_history(test_db)
     history = test_db.query(models.PortfolioHistory).all()
     assert len(history) == 0
+
+
+def test_recalculate_history_ila_ta_agorot_prices(test_db: Session):
+    """Historical batch prices for ILA equities are agorot; value must be in shekels."""
+    day1 = date.today() - timedelta(days=1)
+    day2 = date.today()
+    test_db.add(
+        models.Transaction(
+            ticker="CASH",
+            asset_name="Cash",
+            type="DEPOSIT",
+            shares=Decimal("0"),
+            price=Decimal("500000"),
+            currency="ILA",
+            fx_rate=Decimal("1.0"),
+            ils_value=Decimal("5000"),
+            date=day1,
+        )
+    )
+    test_db.add(
+        models.Transaction(
+            ticker="TEST.TA",
+            asset_name="Test",
+            type="BUY",
+            shares=Decimal("1"),
+            price=Decimal("200000"),
+            currency="ILA",
+            fx_rate=Decimal("1.0"),
+            ils_value=Decimal("2000"),
+            date=day1,
+        )
+    )
+    test_db.commit()
+
+    mock_prices = {
+        day1: {"TEST.TA": Decimal("200000")},
+        day2: {"TEST.TA": Decimal("210000")},
+    }
+    mock_fx = {
+        day1: {"ILA": Decimal("1.0"), "ILS": Decimal("1.0")},
+        day2: {"ILA": Decimal("1.0"), "ILS": Decimal("1.0")},
+    }
+
+    with patch(
+        "app.services.market.MarketService.get_historical_prices_batch"
+    ) as mock_get_prices, patch(
+        "app.services.market.MarketService.get_historical_fx_batch"
+    ) as mock_get_fx, patch(
+        "app.services.market.MarketService.ensure_splits_cached", return_value=[]
+    ):
+        mock_get_prices.return_value = mock_prices
+        mock_get_fx.return_value = mock_fx
+        HistoryService.recalculate_history(test_db)
+
+    history = test_db.query(models.PortfolioHistory).order_by(models.PortfolioHistory.date).all()
+    assert len(history) == 2
+    # day1: cash 3000 + position 2000 (200000 agorot → 2000 ILS)
+    assert history[0].total_value_ils == Decimal("5000")
+    # day2: cash 3000 + 2100
+    assert history[1].total_value_ils == Decimal("5100")
+    assert history[1].total_pnl_ils == Decimal("100")

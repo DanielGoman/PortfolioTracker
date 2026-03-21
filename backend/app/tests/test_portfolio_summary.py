@@ -55,7 +55,10 @@ def test_portfolio_summary_calculations(client, test_db):
         db.commit()
         return True
 
-    with patch("app.api.endpoints.portfolio.MarketService.update_prices_cache", side_effect=mock_update):
+    with patch(
+        "app.api.endpoints.portfolio.MarketService.update_prices_cache",
+        side_effect=mock_update,
+    ), patch("app.api.endpoints.portfolio.HistoryService.recalculate_history"):
         response = client.get("/api/portfolio/?refresh=True")
         assert response.status_code == 200
         data = response.json()
@@ -84,3 +87,55 @@ def test_portfolio_summary_calculations(client, test_db):
         assert Decimal(str(pos["market_value"])) == Decimal("10260.0")
         assert Decimal(str(pos["unrealized_pnl"])) == Decimal("2002.5")
         assert Decimal(str(pos["day_change"])) == Decimal("416.25")
+
+
+def test_portfolio_ila_ta_quote_agorot_converted_to_shekels(client, test_db):
+    """Yahoo/cache .TA prices are agorot; portfolio must not treat them as shekels (100× bug)."""
+    client.post(
+        "/api/transactions/",
+        json={
+            "ticker": "CASH",
+            "type": "DEPOSIT",
+            "shares": 1,
+            "price": 500_000,
+            "currency": "ILA",
+            "date": "2026-03-20",
+        },
+    )
+    client.post(
+        "/api/transactions/",
+        json={
+            "ticker": "ESLT.TA",
+            "type": "BUY",
+            "shares": 1,
+            "price": 250_000,
+            "currency": "ILA",
+            "date": "2026-03-21",
+        },
+    )
+
+    def mock_update(db, tickers, force=False):
+        db.add(
+            models.MarketPrice(
+                ticker="ESLT.TA",
+                price=Decimal("260000"),
+                yesterday_close=Decimal("255000"),
+            )
+        )
+        db.commit()
+        return True
+
+    with patch(
+        "app.api.endpoints.portfolio.MarketService.update_prices_cache",
+        side_effect=mock_update,
+    ), patch("app.api.endpoints.portfolio.HistoryService.recalculate_history"):
+        response = client.get("/api/portfolio/?refresh=True")
+    assert response.status_code == 200
+    data = response.json()
+    pos = next(p for p in data["positions"] if p["ticker"] == "ESLT.TA")
+    assert Decimal(str(pos["current_price"])) == Decimal("2600")
+    assert Decimal(str(pos["market_value"])) == Decimal("2600")
+    assert Decimal(str(pos["average_cost"])) == Decimal("2500")
+    assert Decimal(str(pos["unrealized_pnl"])) == Decimal("100")
+    # day change: 2600 - 2550 = 50
+    assert Decimal(str(pos["day_change"])) == Decimal("50")

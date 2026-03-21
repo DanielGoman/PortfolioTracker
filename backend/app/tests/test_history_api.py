@@ -1,4 +1,5 @@
 import pytest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from datetime import date, timedelta
 from app import models
@@ -35,3 +36,13 @@ def test_read_portfolio_history(client: TestClient, test_db):
     response = client.get("/api/portfolio/history?range=ALL")
     assert response.status_code == 200
     assert len(response.json()["points"]) == 40
+
+
+def test_read_portfolio_history_rebuild_triggers_recalculate(client: TestClient, test_db):
+    with patch(
+        "app.api.endpoints.portfolio.HistoryService.recalculate_history",
+        return_value=3,
+    ) as mock_recalc:
+        r = client.get("/api/portfolio/history?range=1M&rebuild=true")
+    assert r.status_code == 200
+    mock_recalc.assert_called_once()

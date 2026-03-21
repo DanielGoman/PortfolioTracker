@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Dict, List
 from sqlalchemy.orm import Session
 from .. import models, crud
+from ..currency import quote_native_to_ils_per_share
 from .market import MarketService
 from .split_adjustment import cumulative_split_ratio
 
@@ -123,7 +124,8 @@ class HistoryService:
                 price = last_prices.get(ticker, Decimal("0"))
                 currency = pdata["currency"]
                 fx_rate = last_fx.get(currency.upper(), Decimal("1.0"))
-                market_value_ils = shares * price * fx_rate
+                per_share_ils = quote_native_to_ils_per_share(currency, price, fx_rate)
+                market_value_ils = shares * per_share_ils
                 cost_basis_ils = shares * pdata["avg_cost_ils"]
                 unrealized_pnl_ils += market_value_ils - cost_basis_ils
                 total_value_ils += market_value_ils

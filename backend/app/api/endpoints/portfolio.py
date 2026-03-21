@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from typing import List, Dict
+from typing import Dict
 from ... import crud, schemas, models
+from ...currency import quote_native_to_ils_per_share
 from ...database import SessionLocal
+from ...services.history import HistoryService
 from ...services.market import MarketService
 from ...services.split_adjustment import cumulative_split_ratio
 from decimal import Decimal
@@ -86,6 +88,8 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
     # Trigger market data update ONLY if refresh is requested
     if refresh:
         MarketService.update_prices_cache(db, active_tickers + fx_tickers)
+        # Persisted chart series must match live valuation (e.g. after ILA quote-unit fixes).
+        HistoryService.recalculate_history(db)
     
     # Fetch all current prices from DB (Cache)
     all_market_tickers = active_tickers + fx_tickers
@@ -110,18 +114,22 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         fx_ticker = f"{currency}ILS=X"
         fx_data = prices_map.get(fx_ticker) if currency not in ("ILS", "ILA") else None
         
-        current_price = price_data.price if price_data else Decimal("0")
-        yesterday_close = price_data.yesterday_close if price_data else Decimal("0")
+        native = price_data.price if price_data else Decimal("0")
+        native_y = price_data.yesterday_close if price_data else Decimal("0")
         fx_rate = fx_data.price if fx_data else Decimal("1.0")
         prev_fx_rate = fx_data.yesterday_close if fx_data else Decimal("1.0")
-        
-        market_value_ils = shares * current_price * fx_rate
+
+        # ILA: Yahoo/cache quotes .TA in agorot; avg_cost_ils and ils_value are in shekels.
+        price_per_share_ils = quote_native_to_ils_per_share(currency, native, fx_rate)
+        yest_per_share_ils = quote_native_to_ils_per_share(currency, native_y, prev_fx_rate)
+
+        market_value_ils = shares * price_per_share_ils
         cost_basis_ils = shares * avg_cost_ils
         unrealized_pnl_ils = market_value_ils - cost_basis_ils
-        
+
         # Day change calculation: (Current Value - Yesterday Close Value)
-        current_val_ils = shares * current_price * fx_rate
-        yesterday_val_ils = shares * yesterday_close * prev_fx_rate
+        current_val_ils = shares * price_per_share_ils
+        yesterday_val_ils = shares * yest_per_share_ils
         day_change_ils = current_val_ils - yesterday_val_ils
         
         total_value_ils += market_value_ils
@@ -133,7 +141,7 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
                 ticker=ticker,
                 shares=shares,
                 average_cost=avg_cost_ils,
-                current_price=current_price * fx_rate,  # Current price in ILS
+                current_price=price_per_share_ils,
                 market_value=market_value_ils,
                 unrealized_pnl=unrealized_pnl_ils,
                 day_change=day_change_ils,
@@ -144,7 +152,7 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
     cash_balance_ils = crud.get_cash_balance(db)
     total_value_ils += cash_balance_ils
     total_pnl_ils = total_unrealized_pnl_ils + realized_pnl_ils
-    
+
     # Avoid division by zero for day_change_pct
     yesterday_total_value = total_value_ils - total_day_change_ils
     day_change_pct = (total_day_change_ils / yesterday_total_value * 100) if yesterday_total_value != 0 else Decimal("0")
@@ -172,8 +180,15 @@ def read_cash_balance(db: Session = Depends(get_db)):
     return {"balance_ils": balance}
 
 @router.get("/history", response_model=schemas.PortfolioHistoryResponse)
-def read_portfolio_history(range: str = "1M", db: Session = Depends(get_db)):
+def read_portfolio_history(
+    range: str = "1M",
+    rebuild: bool = False,
+    db: Session = Depends(get_db),
+):
     """Retrieve historical portfolio value data points."""
+    if rebuild:
+        HistoryService.recalculate_history(db)
+
     query = db.query(models.PortfolioHistory).order_by(models.PortfolioHistory.date)
     
     today = date.today()
