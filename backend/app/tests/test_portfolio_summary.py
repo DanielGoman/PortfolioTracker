@@ -4,9 +4,9 @@ from decimal import Decimal
 from app import models
 
 def test_portfolio_summary_calculations(client, test_db):
-    # 1. Setup initial cash: 20000 ILS deposit
+    # 1. Setup initial cash: 20000 ILS (= 2_000_000 agorot)
     client.post("/api/transactions/", json={
-        "ticker": "CASH", "type": "DEPOSIT", "shares": 1, "price": 20000, "currency": "ILS", "date": "2026-03-20"
+        "ticker": "CASH", "type": "DEPOSIT", "shares": 1, "price": 2_000_000, "currency": "ILA", "date": "2026-03-20"
     })
     
     # 2. Buy 10 AAPL at $150 (FX 3.5) = 10 * 150 * 3.5 = 5250 ILS

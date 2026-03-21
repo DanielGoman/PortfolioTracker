@@ -1,17 +1,22 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { fetchTransactions, deleteTransaction, deleteAllTransactions } from '../../api/client';
-import type { Transaction } from '../../api/client';
-import { 
-  Trash2, 
-  RefreshCw, 
-  AlertCircle, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  PlusCircle, 
-  MinusCircle, 
-  Coins, 
-  Percent 
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import {
+  fetchTransactions,
+  deleteTransaction,
+  deleteAllTransactions,
+} from '../../api/client';
+import type { Transaction, TransactionViewMode } from '../../api/client';
+import {
+  Trash2,
+  RefreshCw,
+  AlertCircle,
+  ArrowUpRight,
+  ArrowDownRight,
+  PlusCircle,
+  MinusCircle,
+  Coins,
+  Percent,
 } from 'lucide-react';
+import { formatIls, formatStoredPriceForDisplay } from '../../utils/currencyFormat';
 
 const TransactionList: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -19,11 +24,12 @@ const TransactionList: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>('ALL');
   const [clearingAll, setClearingAll] = useState(false);
+  const [txnView, setTxnView] = useState<TransactionViewMode>('raw');
 
-  const loadTransactions = async () => {
+  const loadTransactions = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchTransactions(0, 500); // Increased limit for scrolling
+      const data = await fetchTransactions(0, 500, txnView);
       setTransactions(data);
       setError(null);
     } catch (err) {
@@ -32,7 +38,7 @@ const TransactionList: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [txnView]);
 
   const handleDelete = async (id: number) => {
     if (!window.confirm('Are you sure you want to delete this transaction?')) return;
@@ -68,19 +74,15 @@ const TransactionList: React.FC = () => {
   };
 
   useEffect(() => {
-    loadTransactions();
-  }, []);
+    void loadTransactions();
+  }, [loadTransactions]);
 
   const filteredTransactions = useMemo(() => {
     if (filterType === 'ALL') return transactions;
     return transactions.filter(t => t.type === filterType);
   }, [transactions, filterType]);
 
-  const formatCurrency = (val: number, currency: string) => 
-    new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(val);
-
-  const formatILS = (val: number) => 
-    new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format(val);
+  const formatILS = (val: number) => formatIls(val);
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -116,6 +118,25 @@ const TransactionList: React.FC = () => {
   return (
     <div className="transaction-list-view">
       <div className="transaction-controls">
+        <div className="txn-view-toggle" role="group" aria-label="Transaction share display">
+          <span className="txn-view-label">Display:</span>
+          <button
+            type="button"
+            className={`txn-view-btn ${txnView === 'raw' ? 'active' : ''}`}
+            aria-pressed={txnView === 'raw'}
+            onClick={() => setTxnView('raw')}
+          >
+            As recorded
+          </button>
+          <button
+            type="button"
+            className={`txn-view-btn ${txnView === 'adjusted' ? 'active' : ''}`}
+            aria-pressed={txnView === 'adjusted'}
+            onClick={() => setTxnView('adjusted')}
+          >
+            Split-adjusted
+          </button>
+        </div>
         <div className="filter-group">
           <label htmlFor="type-filter">Filter by Type:</label>
           <select 
@@ -190,8 +211,8 @@ const TransactionList: React.FC = () => {
                       </span>
                     </td>
                     <td>{Number(t.shares).toLocaleString()}</td>
-                    <td>{formatCurrency(t.price, t.currency)}</td>
-                    <td>{t.currency}</td>
+                    <td>{formatStoredPriceForDisplay(t.price, t.currency)}</td>
+                    <td>{(t.currency || '').toUpperCase()}</td>
                     <td>{formatILS(t.ils_value)}</td>
                     <td>
                       <button 

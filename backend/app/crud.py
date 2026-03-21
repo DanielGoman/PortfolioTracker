@@ -2,6 +2,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, case
 from . import models, schemas
 from decimal import Decimal
+from datetime import datetime, date
+from typing import List, Tuple, Optional
 
 def get_transactions(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.Transaction).order_by(desc(models.Transaction.date), desc(models.Transaction.id)).offset(skip).limit(limit).all()
@@ -34,6 +36,65 @@ def delete_all_transactions(db: Session) -> int:
     n = db.query(models.Transaction).delete()
     db.commit()
     return n
+
+def upsert_stock_splits(
+    db: Session,
+    ticker: str,
+    splits: List[Tuple[date, Decimal]],
+    fetched_at: datetime,
+) -> None:
+    """Insert or update split rows for a ticker and refresh fetched_at on all its rows."""
+    ticker_u = ticker.strip().upper()
+    for split_date, ratio in splits:
+        existing = (
+            db.query(models.StockSplit)
+            .filter(
+                models.StockSplit.ticker == ticker_u,
+                models.StockSplit.split_date == split_date,
+            )
+            .first()
+        )
+        if existing:
+            existing.ratio = ratio
+            existing.fetched_at = fetched_at
+        else:
+            db.add(
+                models.StockSplit(
+                    ticker=ticker_u,
+                    split_date=split_date,
+                    ratio=ratio,
+                    fetched_at=fetched_at,
+                )
+            )
+    db.query(models.StockSplit).filter(models.StockSplit.ticker == ticker_u).update(
+        {models.StockSplit.fetched_at: fetched_at},
+        synchronize_session=False,
+    )
+    db.commit()
+
+
+def get_splits_cache_refreshed_at(db: Session, ticker: str) -> Optional[datetime]:
+    key = f"splits_refreshed_{ticker.strip().upper()}"
+    row = db.query(models.SystemMetadata).filter(models.SystemMetadata.key == key).first()
+    if not row or not row.value:
+        return None
+    try:
+        return datetime.fromisoformat(row.value)
+    except (ValueError, TypeError):
+        return None
+
+
+def set_splits_cache_refreshed_at(db: Session, ticker: str, when: datetime) -> None:
+    key = f"splits_refreshed_{ticker.strip().upper()}"
+    row = db.query(models.SystemMetadata).filter(models.SystemMetadata.key == key).first()
+    iso = when.replace(microsecond=0).isoformat()
+    if row:
+        row.value = iso
+        row.last_updated = when
+    else:
+        db.add(models.SystemMetadata(key=key, value=iso))
+    db.commit()
+
 
 def get_cash_balance(db: Session) -> Decimal:
     balance = db.query(

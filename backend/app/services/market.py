@@ -1,10 +1,34 @@
+import json
+import logging
+import urllib.error
+import urllib.parse
+import urllib.request
+
 import yfinance as yf
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from decimal import Decimal
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 import pandas as pd
 from sqlalchemy.orm import Session
-from .. import models
+from .. import crud, models
+from ..currency import normalize_currency
+
+logger = logging.getLogger(__name__)
+
+
+def _scalar_from_ohlc(val) -> Optional[float]:
+    if val is None or (isinstance(val, float) and pd.isna(val)):
+        return None
+    if isinstance(val, pd.Series):
+        val = val.iloc[0]
+    try:
+        f = float(val)
+        if pd.isna(f):
+            return None
+        return f
+    except (TypeError, ValueError):
+        return None
+
 
 def get_asset_name(ticker: str) -> str:
     """Fetch the long name of a ticker from yfinance."""
@@ -18,7 +42,8 @@ def get_asset_name(ticker: str) -> str:
 
 def get_historical_fx(currency: str, trade_date: datetime.date) -> Decimal:
     """Fetch the historical FX rate for a currency to ILS for a specific date."""
-    if currency == "ILS":
+    currency = normalize_currency(currency or "")
+    if currency in ("ILS", "ILA"):
         return Decimal("1.0")
     
     ticker_symbol = f"{currency}ILS=X"
@@ -46,6 +71,90 @@ def get_historical_fx(currency: str, trade_date: datetime.date) -> Decimal:
     return Decimal("1.0")
 
 class MarketService:
+    @staticmethod
+    def fetch_splits_for_ticker(db: Session, ticker: str) -> List[Tuple[date, Decimal]]:
+        """
+        Load split events from yfinance for one symbol.
+        Returns (split_date, ratio) with Yahoo multiplicative factor; empty on error or no data.
+        """
+        _ = db  # reserved for future session-scoped caching
+        sym = (ticker or "").strip().upper()
+        if not sym:
+            return []
+        try:
+            t = yf.Ticker(sym)
+            s = t.splits
+            if s is None or (hasattr(s, "empty") and s.empty):
+                return []
+            out: List[Tuple[date, Decimal]] = []
+            for idx, val in s.items():
+                d = idx.date() if hasattr(idx, "date") else idx
+                if not isinstance(d, date):
+                    continue
+                try:
+                    f = float(val)
+                    if pd.isna(f):
+                        continue
+                    out.append((d, Decimal(str(f))))
+                except (TypeError, ValueError):
+                    continue
+            return out
+        except Exception as e:
+            logger.warning("yfinance splits fetch failed for %s: %s", sym, e)
+            return []
+
+    @staticmethod
+    def ensure_splits_cached(
+        db: Session,
+        tickers: List[str],
+        max_age_days: int = 7,
+    ) -> List[str]:
+        """
+        Refresh cached splits when missing or stale. Returns user-safe warning strings per failed ticker.
+        """
+        warnings: List[str] = []
+        now = datetime.utcnow()
+        cutoff = now - timedelta(days=max_age_days)
+        seen = set()
+
+        for raw in tickers:
+            t = (raw or "").strip().upper()
+            if not t or t == "CASH":
+                continue
+            if t in seen:
+                continue
+            seen.add(t)
+
+            rows = db.query(models.StockSplit).filter(models.StockSplit.ticker == t).all()
+            meta_ts = crud.get_splits_cache_refreshed_at(db, t)
+            last_refresh: Optional[datetime] = None
+            if rows:
+                last_refresh = max(r.fetched_at for r in rows if r.fetched_at)
+            if meta_ts and (last_refresh is None or meta_ts > last_refresh):
+                last_refresh = meta_ts
+            elif last_refresh is None:
+                last_refresh = meta_ts
+
+            if last_refresh is not None and last_refresh >= cutoff:
+                continue
+
+            try:
+                splits = MarketService.fetch_splits_for_ticker(db, t)
+            except Exception as e:
+                logger.warning("ensure_splits_cached: unexpected error for %s: %s", t, e)
+                warnings.append(f"Unable to refresh stock splits for {t}.")
+                continue
+
+            try:
+                if splits:
+                    crud.upsert_stock_splits(db, t, splits, now)
+                crud.set_splits_cache_refreshed_at(db, t, now)
+            except Exception as e:
+                logger.warning("ensure_splits_cached: upsert failed for %s: %s", t, e)
+                warnings.append(f"Unable to save stock splits for {t}.")
+
+        return warnings
+
     @staticmethod
     def fetch_live_prices(tickers: List[str]) -> Dict[str, Dict[str, Decimal]]:
         """Fetch regularMarketPrice and previousClose for a list of tickers."""
@@ -102,10 +211,11 @@ class MarketService:
     @staticmethod
     def fetch_fx_rate(currency: str, base: str = "ILS") -> Optional[Dict[str, Decimal]]:
         """Fetch the latest FX rate for a currency pair."""
-        if currency == base:
+        cu = (currency or "").strip().upper()
+        if cu == base or (cu == "ILA" and base == "ILS"):
             return {"price": Decimal("1.0"), "yesterday_close": Decimal("1.0")}
         
-        ticker_symbol = f"{currency}{base}=X"
+        ticker_symbol = f"{cu}{base}=X"
         res = MarketService.fetch_live_prices([ticker_symbol])
         return res.get(ticker_symbol)
 
@@ -206,9 +316,151 @@ class MarketService:
             return {}
 
     @staticmethod
+    def get_quote_currency(ticker: str) -> Optional[str]:
+        """Yahoo Finance quote currency for the instrument (e.g. USD, ILS)."""
+        sym = ticker.strip().upper()
+        if not sym:
+            return None
+        try:
+            t = yf.Ticker(sym)
+            c = t.info.get("currency")
+            if c:
+                return str(c).upper()
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def get_daily_low_high(ticker: str, trade_date: date) -> Optional[Tuple[Decimal, Decimal]]:
+        """
+        Session Low and High for trade_date from Yahoo Finance.
+        For trade_date == date.today(), prefers live session day_low/day_high, then today's daily bar.
+        """
+        sym = ticker.strip().upper()
+        if not sym:
+            return None
+
+        today = date.today()
+        t = yf.Ticker(sym)
+
+        if trade_date == today:
+            try:
+                fi = t.fast_info
+                dl = fi.get("day_low") or fi.get("dayLow")
+                dh = fi.get("day_high") or fi.get("dayHigh")
+                low_f = _scalar_from_ohlc(dl)
+                high_f = _scalar_from_ohlc(dh)
+                if low_f is not None and high_f is not None and low_f <= high_f:
+                    return (Decimal(str(low_f)), Decimal(str(high_f)))
+            except Exception:
+                pass
+
+        try:
+            actual_end = trade_date + timedelta(days=1)
+            data = yf.download(
+                sym,
+                start=trade_date.strftime("%Y-%m-%d"),
+                end=actual_end.strftime("%Y-%m-%d"),
+                progress=False,
+                auto_adjust=False,
+            )
+            if not data.empty:
+                for idx in data.index:
+                    row_date = idx.date() if hasattr(idx, "date") else idx
+                    if row_date != trade_date:
+                        continue
+                    if isinstance(data.columns, pd.MultiIndex):
+                        try:
+                            low_v = data[sym]["Low"].loc[idx]
+                            high_v = data[sym]["High"].loc[idx]
+                        except (KeyError, TypeError, AttributeError):
+                            try:
+                                low_v = data["Low"].loc[idx]
+                                high_v = data["High"].loc[idx]
+                            except (KeyError, TypeError):
+                                continue
+                    else:
+                        low_v = data["Low"].loc[idx]
+                        high_v = data["High"].loc[idx]
+                    low_f = _scalar_from_ohlc(low_v)
+                    high_f = _scalar_from_ohlc(high_v)
+                    if low_f is not None and high_f is not None and low_f <= high_f:
+                        return (Decimal(str(low_f)), Decimal(str(high_f)))
+        except Exception as e:
+            print(f"Error fetching OHLC for {sym} on {trade_date}: {e}")
+
+        if trade_date == today:
+            try:
+                hist = t.history(period="5d", interval="1d", auto_adjust=False)
+                if not hist.empty:
+                    last_idx = hist.index[-1]
+                    last_d = last_idx.date() if hasattr(last_idx, "date") else last_idx
+                    if last_d == today:
+                        low_f = _scalar_from_ohlc(hist["Low"].iloc[-1])
+                        high_f = _scalar_from_ohlc(hist["High"].iloc[-1])
+                        if low_f is not None and high_f is not None and low_f <= high_f:
+                            return (Decimal(str(low_f)), Decimal(str(high_f)))
+            except Exception as e:
+                print(f"Error fetching today OHLC fallback for {sym}: {e}")
+
+        return None
+
+    _YAHOO_SEARCH_URL = "https://query2.finance.yahoo.com/v1/finance/search"
+
+    @staticmethod
+    def search_symbols(query: str, limit: int = 15) -> List[Dict[str, str]]:
+        """
+        Search Yahoo Finance for equities/ETFs matching query (ticker or company name).
+        Returns dicts: symbol, name, exchange.
+        """
+        q = (query or "").strip()
+        if not q:
+            return []
+
+        limit = max(1, min(int(limit), 25))
+        params = urllib.parse.urlencode(
+            {"q": q, "quotesCount": str(limit), "newsCount": 0, "listsCount": 0}
+        )
+        url = f"{MarketService._YAHOO_SEARCH_URL}?{params}"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (compatible; PortfolioTracker/1.0)",
+                "Accept": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                payload = json.loads(resp.read().decode())
+        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as e:
+            print(f"Yahoo symbol search failed: {e}")
+            return []
+
+        out: List[Dict[str, str]] = []
+        for item in payload.get("quotes") or []:
+            qt = (item.get("quoteType") or "").upper()
+            if qt not in ("EQUITY", "ETF"):
+                continue
+            sym = item.get("symbol")
+            if not sym or not isinstance(sym, str):
+                continue
+            sym = sym.strip().upper()
+            name = item.get("longname") or item.get("shortname") or sym
+            if not isinstance(name, str):
+                name = sym
+            ex = item.get("exchDisp") or item.get("exchange") or ""
+            if not isinstance(ex, str):
+                ex = str(ex)
+            out.append({"symbol": sym, "name": name.strip(), "exchange": ex.strip()})
+            if len(out) >= limit:
+                break
+        return out
+
+    @staticmethod
     def get_historical_fx_batch(currencies: List[str], start_date: datetime.date, end_date: datetime.date) -> Dict[datetime.date, Dict[str, Decimal]]:
         """Fetch historical FX rates for multiple currencies to ILS."""
-        currencies = list(set([c.upper() for c in currencies if c.upper() != "ILS"]))
+        skip = frozenset({"ILS", "ILA"})
+        currencies = list(set([c.upper() for c in currencies if c.upper() not in skip]))
         fx_tickers = [f"{c}ILS=X" for c in currencies]
         
         # We need some ticker to get the valid trading dates
@@ -217,7 +469,7 @@ class MarketService:
         
         results = {}
         for d_date, prices in raw_prices.items():
-            results[d_date] = {"ILS": Decimal("1.0")}
+            results[d_date] = {"ILS": Decimal("1.0"), "ILA": Decimal("1.0")}
             for ticker, price in prices.items():
                 if ticker.endswith("ILS=X"):
                     currency = ticker.replace("ILS=X", "")

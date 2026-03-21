@@ -37,9 +37,10 @@ def client(test_db):
     app.dependency_overrides[get_db_trans] = override_get_db
     app.dependency_overrides[get_db_port] = override_get_db
     
-    # Mock market service
+    # Mock market service and skip live Yahoo price-bounds checks
     with patch("app.api.endpoints.transactions.market.get_asset_name", return_value="Mock Asset"), \
-         patch("app.api.endpoints.transactions.market.get_historical_fx", return_value=Decimal("3.6")):
+         patch("app.api.endpoints.transactions.market.get_historical_fx", return_value=Decimal("3.6")), \
+         patch("app.api.endpoints.transactions.verify_buy_sell_price", lambda *args, **kwargs: None):
         with TestClient(app) as c:
             yield c
     app.dependency_overrides.clear()

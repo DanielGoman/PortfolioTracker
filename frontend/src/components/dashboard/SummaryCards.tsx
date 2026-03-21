@@ -1,14 +1,14 @@
 import React from 'react';
 import type { PortfolioSummary } from '../../api/client';
 import { TrendingUp, TrendingDown, Wallet, BarChart3 } from 'lucide-react';
+import { formatIls } from '../../utils/currencyFormat';
 
 interface SummaryCardsProps {
   summary: PortfolioSummary;
 }
 
 const SummaryCards: React.FC<SummaryCardsProps> = ({ summary }) => {
-  const formatCurrency = (val: number) => 
-    new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' }).format(val);
+  const formatCurrency = (val: number) => formatIls(val);
   
   const formatPct = (val: number) => `${val > 0 ? '+' : ''}${val.toFixed(2)}%`;
 

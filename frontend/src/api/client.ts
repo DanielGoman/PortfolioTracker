@@ -1,6 +1,13 @@
 import axios from 'axios';
 
-const VITE_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+/** In dev, default to same-origin so Vite proxies `/api` → backend (no CORS). */
+const envUrl = import.meta.env.VITE_API_URL as string | undefined;
+const VITE_API_URL =
+  envUrl !== undefined && envUrl !== ''
+    ? envUrl
+    : import.meta.env.DEV
+      ? ''
+      : 'http://localhost:8000';
 
 const apiClient = axios.create({
   baseURL: VITE_API_URL,
@@ -27,11 +34,14 @@ export interface Position {
   market_value: number;
   unrealized_pnl: number;
   day_change: number;
+  /** True when share counts are split-adjusted (equity rows from API). */
+  split_adjusted?: boolean;
 }
 
 export interface PortfolioResponse {
   summary: PortfolioSummary;
   positions: Position[];
+  warnings?: string[];
 }
 
 export interface HistoryPoint {
@@ -72,6 +82,19 @@ export interface TransactionCreate {
   date: string;
 }
 
+export interface SymbolSearchResult {
+  symbol: string;
+  name: string;
+  exchange: string;
+}
+
+export const searchSymbols = async (q: string, limit = 15): Promise<SymbolSearchResult[]> => {
+  const response = await apiClient.get<SymbolSearchResult[]>('/api/market/search', {
+    params: { q: q.trim(), limit },
+  });
+  return response.data;
+};
+
 // Helper to convert numeric strings to numbers
 const toNum = (val: any): number => (val === null || val === undefined ? 0 : Number(val));
 
@@ -98,12 +121,25 @@ export const fetchPortfolio = async (refresh = false): Promise<PortfolioResponse
       market_value: toNum(p.market_value),
       unrealized_pnl: toNum(p.unrealized_pnl),
       day_change: toNum(p.day_change),
-    }))
+      split_adjusted: p.split_adjusted === true,
+    })),
+    warnings: Array.isArray(data.warnings) ? data.warnings.map(String) : [],
   };
 };
 
-export const fetchTransactions = async (skip = 0, limit = 100): Promise<Transaction[]> => {
-  const response = await apiClient.get<any[]>(`/api/transactions/?skip=${skip}&limit=${limit}`);
+export type TransactionViewMode = 'raw' | 'adjusted';
+
+export const fetchTransactions = async (
+  skip = 0,
+  limit = 100,
+  view: TransactionViewMode = 'raw',
+): Promise<Transaction[]> => {
+  const params = new URLSearchParams({
+    skip: String(skip),
+    limit: String(limit),
+  });
+  if (view === 'adjusted') params.set('view', 'adjusted');
+  const response = await apiClient.get<any[]>(`/api/transactions/?${params.toString()}`);
   return response.data.map((t: any) => ({
     ...t,
     shares: toNum(t.shares),

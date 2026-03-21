@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { fetchPortfolioHistory } from '../../api/client';
 import type { HistoryPoint } from '../../api/client';
+import { formatIls } from '../../utils/currencyFormat';
 
 const ranges = ['1M', '3M', 'YTD', '1Y', 'ALL'];
 
@@ -82,8 +83,8 @@ export const PortfolioChart: React.FC = () => {
   const formatYAxis = (value: number) => {
     if (viewMode === 'ILS' || viewMode === 'PnL') {
       const abs = Math.abs(value);
-      if (abs >= 1000) return `₪${(value / 1000).toFixed(0)}k`;
-      return `₪${value.toFixed(0)}`;
+      if (abs >= 1000) return `ILS ${(value / 1000).toFixed(0)}k`;
+      return `ILS ${value.toFixed(0)}`;
     }
     return `${value.toFixed(1)}%`;
   };
@@ -209,7 +210,7 @@ export const PortfolioChart: React.FC = () => {
                 formatter={(value: any) => [
                   viewMode === '%'
                     ? `${Number(value).toFixed(2)}%`
-                    : `₪${Number(value).toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+                    : formatIls(Number(value), { maximumFractionDigits: 0 }),
                   viewMode === 'ILS'
                     ? 'Value'
                     : viewMode === 'PnL'

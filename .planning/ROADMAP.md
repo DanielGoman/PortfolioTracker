@@ -71,9 +71,9 @@ Plans:
   2. Share counts and cost basis remain accurate after a simulated split event.
 
 Plans:
-- [ ] 05-01-PLAN.md — Split cache model, SQLite migration, yfinance fetch + staleness (7d).
-- [ ] 05-02-PLAN.md — `split_adjustment` helpers; portfolio + history integration.
-- [ ] 05-03-PLAN.md — API warnings, transaction `view=raw|adjusted`, holdings labels, UI toggle.
+- [x] 05-01-PLAN.md — Split cache model, SQLite migration, yfinance fetch + staleness (7d).
+- [x] 05-02-PLAN.md — `split_adjustment` helpers; portfolio + history integration.
+- [x] 05-03-PLAN.md — API warnings, transaction `view=raw|adjusted`, holdings labels, UI toggle.
 
 ---
 
@@ -81,4 +81,4 @@ Plans:
 - **All Phase 1-5 success criteria met.**
 - **Project verified for daily use.**
 
-*Last updated: 2026-03-20*
+*Last updated: 2026-03-21*

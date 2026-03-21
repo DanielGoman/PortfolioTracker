@@ -18,9 +18,9 @@ def test_recalculate_history_basic(test_db: Session):
     
     # Day 1: Deposit
     test_db.add(models.Transaction(
-        ticker="CASH", asset_name="Cash", type="DEPOSIT", 
-        shares=Decimal("0"), price=Decimal("10000"), 
-        currency="ILS", fx_rate=Decimal("1.0"), ils_value=Decimal("10000"),
+        ticker="CASH", asset_name="Cash", type="DEPOSIT",
+        shares=Decimal("0"), price=Decimal("1000000"),
+        currency="ILA", fx_rate=Decimal("1.0"), ils_value=Decimal("10000"),
         date=day1
     ))
     
@@ -42,9 +42,9 @@ def test_recalculate_history_basic(test_db: Session):
     }
     
     mock_fx = {
-        day1: {"USD": Decimal("3.4"), "ILS": Decimal("1.0")},
-        day2: {"USD": Decimal("3.5"), "ILS": Decimal("1.0")},
-        day3: {"USD": Decimal("3.6"), "ILS": Decimal("1.0")}
+        day1: {"USD": Decimal("3.4"), "ILS": Decimal("1.0"), "ILA": Decimal("1.0")},
+        day2: {"USD": Decimal("3.5"), "ILS": Decimal("1.0"), "ILA": Decimal("1.0")},
+        day3: {"USD": Decimal("3.6"), "ILS": Decimal("1.0"), "ILA": Decimal("1.0")},
     }
     
     with patch("app.services.market.MarketService.get_historical_prices_batch") as mock_get_prices, \

@@ -10,9 +10,9 @@ def run_uat():
     print("\n--- Phase 2 UAT: Holdings & Market Integration ---")
     
     # --- 1. Cash Operations ---
-    print("\n[UAT-2.1.1] DEPOSIT 10,000 ILS...")
+    print("\n[UAT-2.1.1] DEPOSIT 10,000 ILS (1_000_000 agorot)...")
     r = httpx.post(f"{BASE_URL}/transactions/", json={
-        "ticker": "CASH", "type": "DEPOSIT", "shares": 1, "price": 10000, "currency": "ILS", "date": str(date.today())
+        "ticker": "CASH", "type": "DEPOSIT", "shares": 1, "price": 1_000_000, "currency": "ILA", "date": str(date.today())
     })
     print(f"Status: {r.status_code}")
     
@@ -20,9 +20,9 @@ def run_uat():
     initial_balance = Decimal(str(r.json()["balance_ils"]))
     print(f"Initial Balance: {initial_balance} ILS")
     
-    print("\n[UAT-2.1.2] WITHDRAW 2,000 ILS...")
+    print("\n[UAT-2.1.2] WITHDRAW 2,000 ILS (200_000 agorot)...")
     httpx.post(f"{BASE_URL}/transactions/", json={
-        "ticker": "CASH", "type": "WITHDRAW", "shares": 1, "price": 2000, "currency": "ILS", "date": str(date.today())
+        "ticker": "CASH", "type": "WITHDRAW", "shares": 1, "price": 200_000, "currency": "ILA", "date": str(date.today())
     })
     r = httpx.get(f"{BASE_URL}/portfolio/cash")
     after_withdraw = Decimal(str(r.json()["balance_ils"]))
@@ -32,9 +32,9 @@ def run_uat():
     else:
         print("FAILED: WITHDRAW incorrect.")
 
-    print("\n[UAT-2.1.3] DIVIDEND 150 ILS for 'AAPL'...")
+    print("\n[UAT-2.1.3] DIVIDEND 150 ILS (15_000 agorot) for 'AAPL'...")
     r = httpx.post(f"{BASE_URL}/transactions/", json={
-        "ticker": "AAPL", "type": "DIVIDEND", "shares": 0, "price": 150, "currency": "ILS", "date": str(date.today())
+        "ticker": "AAPL", "type": "DIVIDEND", "shares": 0, "price": 15_000, "currency": "ILA", "date": str(date.today())
     })
     print(f"Status: {r.status_code}")
     print(f"ils_value returned: {r.json()['ils_value']}")

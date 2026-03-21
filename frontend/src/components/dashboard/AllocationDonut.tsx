@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Position } from '../../api/client';
 import { transformHoldings } from '../../utils/allocation';
+import { formatIls } from '../../utils/currencyFormat';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 
 interface AllocationDonutProps {
@@ -25,7 +26,7 @@ const AllocationDonut: React.FC<AllocationDonutProps> = ({ positions }) => {
   const data = useMemo(() => transformHoldings(positions), [positions]);
 
   const formatCurrency = (val: number) => 
-    new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }).format(val);
+    formatIls(val, { maximumFractionDigits: 0 });
 
   if (data.length === 0) {
     return (

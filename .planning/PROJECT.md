@@ -12,18 +12,12 @@ Users can see their real-time portfolio value, P&L, and asset allocation in a cl
 
 ### Validated
 
-(None yet — ship to validate)
+- Multi-currency transactions, live pricing, ILS conversion, dashboard, history chart, and UI foundation (Phases 1–4).
+- **HIST-03 / Phase 5:** Stock splits from Yahoo cached locally; holdings and history are split-adjusted in the calculation layer; ledger rows stay immutable; transaction list can show raw vs split-adjusted figures with holdings disclosure and soft API warnings when split refresh fails.
 
 ### Active
 
-- [ ] Multi-currency support for transactions and live pricing
-- [ ] Base currency conversion to ILS using live FX rates
-- [ ] Transaction log for buy/sell activities (ticker, asset name, shares, price, date)
-- [ ] Dashboard showing total value, P&L (absolute and %), and asset allocation
-- [ ] Portfolio value history chart computed from transaction log
-- [ ] Automatic handling of stock splits (auto-adjustment)
-- [ ] Clean and minimal UI using React and Recharts
-- [ ] API fallback for prices (last fetched price)
+- [ ] Ship for daily personal use (operational hardening as you discover needs)
 
 ### Out of Scope
 
@@ -57,4 +51,4 @@ Users can see their real-time portfolio value, P&L, and asset allocation in a cl
 | Calculated State | Ensures consistency by deriving state from transaction history. | ✓ Good |
 
 ---
-*Last updated: 2026-03-20 after initial definition*
+*Last updated: 2026-03-21 after Phase 5 (splits) execution*

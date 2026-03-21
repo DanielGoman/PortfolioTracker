@@ -1,7 +1,10 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, field_validator, model_validator
 from decimal import Decimal
 from datetime import date, datetime
-from typing import Optional, List
+from typing import Any, Optional, List
+
+from .currency import normalize_currency, validate_fiat_currency
+
 
 class TransactionBase(BaseModel):
     ticker: str
@@ -13,8 +16,37 @@ class TransactionBase(BaseModel):
     fx_rate: Optional[Decimal] = None
     date: date
 
+    @field_validator("currency", mode="before")
+    @classmethod
+    def currency_normalize_aliases(cls, v):
+        if v is None:
+            return "USD"
+        return normalize_currency(str(v))
+
+
 class TransactionCreate(TransactionBase):
-    pass
+    @model_validator(mode="before")
+    @classmethod
+    def legacy_ils_major_to_ila_agorot(cls, data: Any) -> Any:
+        """ILS on POST means shekel major unit; store as ILA agorot (price × 100)."""
+        if not isinstance(data, dict):
+            return data
+        cur_in = data.get("currency")
+        if cur_in is None:
+            return data
+        cur = normalize_currency(str(cur_in))
+        if cur == "ILS":
+            data = dict(data)
+            data["currency"] = "ILA"
+            p = data.get("price")
+            if p is not None:
+                data["price"] = Decimal(str(p)) * Decimal(100)
+        return data
+
+    @field_validator("currency")
+    @classmethod
+    def currency_usd_ila_or_legacy_ils(cls, v: str) -> str:
+        return validate_fiat_currency(v)
 
 class Transaction(TransactionBase):
     id: int
@@ -37,6 +69,8 @@ class Position(BaseModel):
     market_value: Decimal
     unrealized_pnl: Decimal
     day_change: Decimal
+    # True when shares are split-adjusted (all non-cash equity rows from this API).
+    split_adjusted: bool = False
 
 class PortfolioSummary(BaseModel):
     total_value_ils: Decimal
@@ -50,6 +84,7 @@ class PortfolioSummary(BaseModel):
 class PortfolioResponse(BaseModel):
     summary: PortfolioSummary
     positions: List[Position]
+    warnings: List[str] = []
 
 class PortfolioHistoryPoint(BaseModel):
     date: date
@@ -63,3 +98,9 @@ class PortfolioHistoryResponse(BaseModel):
     points: List[PortfolioHistoryPoint]
     # First BUY date; % chart uses NAV on/after this day as baseline (avoids cash-only pre-invested days).
     pct_baseline_date: Optional[date] = None
+
+
+class SymbolSearchResult(BaseModel):
+    symbol: str
+    name: str
+    exchange: str = ""

@@ -1,10 +1,17 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { addTransaction } from '../../api/client';
-import type { TransactionCreate } from '../../api/client';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { addTransaction, searchSymbols } from '../../api/client';
+import type { TransactionCreate, SymbolSearchResult } from '../../api/client';
 import { X, PlusCircle } from 'lucide-react';
 
 interface TransactionModalProps {
   onSuccess: () => void;
+}
+
+const CASH_FLOW_TYPES = ['DEPOSIT', 'WITHDRAW'] as const;
+const STOCK_TYPES = ['BUY', 'SELL', 'DIVIDEND', 'INTEREST'] as const;
+
+function needsStockSelection(type: string): boolean {
+  return (STOCK_TYPES as readonly string[]).includes(type);
 }
 
 const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
@@ -19,6 +26,11 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [searchText, setSearchText] = useState('');
+  const [selectedStock, setSelectedStock] = useState<{ symbol: string; name: string } | null>(null);
+  const [searchResults, setSearchResults] = useState<SymbolSearchResult[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const openModal = () => {
     dialogRef.current?.showModal();
@@ -39,15 +51,34 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
       date: new Date().toISOString().split('T')[0],
     });
     setError(null);
+    setSearchText('');
+    setSelectedStock(null);
+    setSearchResults([]);
+    setSearchLoading(false);
   };
+
+  const pickSymbol = useCallback((s: SymbolSearchResult) => {
+    setSelectedStock({ symbol: s.symbol, name: s.name });
+    setFormData((prev) => ({ ...prev, ticker: s.symbol }));
+    setSearchText(s.symbol);
+    setSearchResults([]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    // Normalize ticker
-    const data = { ...formData, ticker: formData.ticker.toUpperCase() || 'CASH' };
+    const tickerUpper = formData.ticker.trim().toUpperCase();
+    const data = { ...formData, ticker: tickerUpper || 'CASH' };
+
+    if (needsStockSelection(formData.type)) {
+      if (!selectedStock || data.ticker !== selectedStock.symbol) {
+        setError('Select a stock from the search results. Typed tickers are not accepted without choosing a match.');
+        setLoading(false);
+        return;
+      }
+    }
 
     try {
       await addTransaction(data);
@@ -63,11 +94,74 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    if (name === 'type') {
+      if ((CASH_FLOW_TYPES as readonly string[]).includes(value)) {
+        setFormData((prev) => ({
+          ...prev,
+          type: value,
+          ticker: '',
+        }));
+        setSearchText('');
+        setSelectedStock(null);
+        setSearchResults([]);
+      } else {
+        setFormData((prev) => ({ ...prev, type: value }));
+      }
+      return;
+    }
+    setFormData((prev) => ({
       ...prev,
-      [name]: name === 'shares' || name === 'price' ? parseFloat(value) || 0 : value
+      [name]: name === 'shares' || name === 'price' ? parseFloat(value) || 0 : value,
     }));
   };
+
+  const handleTickerSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setSearchText(v);
+    if (selectedStock && v.trim().toUpperCase() !== selectedStock.symbol) {
+      setSelectedStock(null);
+      setFormData((prev) => ({ ...prev, ticker: '' }));
+    }
+  };
+
+  useEffect(() => {
+    if (!needsStockSelection(formData.type)) {
+      return;
+    }
+    const q = searchText.trim();
+    if (q.length < 1) {
+      setSearchResults([]);
+      return;
+    }
+    if (selectedStock && q.toUpperCase() === selectedStock.symbol) {
+      setSearchResults([]);
+      return;
+    }
+
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const r = await searchSymbols(q);
+        if (!cancelled) {
+          setSearchResults(r);
+        }
+      } catch {
+        if (!cancelled) {
+          setSearchResults([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [searchText, formData.type, selectedStock]);
 
   // Close on backdrop click
   useEffect(() => {
@@ -81,6 +175,8 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
     return () => dialog?.removeEventListener('click', handleBackdropClick);
   }, []);
 
+  const showStockSearch = needsStockSelection(formData.type);
+
   return (
     <>
       <button className="btn-add-transaction" onClick={openModal}>
@@ -91,12 +187,14 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
       <dialog ref={dialogRef} className="transaction-modal">
         <div className="modal-header">
           <h3>New Transaction</h3>
-          <button className="btn-close" onClick={closeModal}><X size={20} /></button>
+          <button type="button" className="btn-close" onClick={closeModal}>
+            <X size={20} />
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} className="modal-form">
           {error && <div className="form-error">{error}</div>}
-          
+
           <div className="form-group">
             <label>Transaction Type</label>
             <select name="type" value={formData.type} onChange={handleChange}>
@@ -110,39 +208,79 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
           </div>
 
           <div className="form-group">
-            <label>Ticker (e.g. AAPL, leave blank for Cash)</label>
-            <input 
-              type="text" 
-              name="ticker" 
-              placeholder="AAPL" 
-              value={formData.ticker} 
-              onChange={handleChange}
-              disabled={['DEPOSIT', 'WITHDRAW'].includes(formData.type)}
-            />
+            {showStockSearch ? (
+              <>
+                <label>Stock</label>
+                <div className="symbol-search-wrap">
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Search ticker or company name…"
+                    value={searchText}
+                    onChange={handleTickerSearchChange}
+                    aria-autocomplete="list"
+                    aria-expanded={searchResults.length > 0}
+                  />
+                  {selectedStock && (
+                    <div className="symbol-search-selected">
+                      <span className="symbol-search-selected-name">{selectedStock.name}</span>
+                    </div>
+                  )}
+                  {searchLoading && <div className="symbol-search-hint">Searching…</div>}
+                  {searchResults.length > 0 && (
+                    <ul className="symbol-search-results" role="listbox">
+                      {searchResults.map((row) => (
+                        <li key={row.symbol}>
+                          <button
+                            type="button"
+                            className="symbol-search-item"
+                            onClick={() => pickSymbol(row)}
+                          >
+                            <span className="symbol-search-ticker">{row.symbol}</span>
+                            <span className="symbol-search-co">{row.name}</span>
+                            {row.exchange ? (
+                              <span className="symbol-search-exch">{row.exchange}</span>
+                            ) : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <label>Cash transaction</label>
+                <p className="symbol-search-cash-note">Ticker is not used for deposits or withdrawals.</p>
+              </>
+            )}
           </div>
 
           <div className="form-row">
             <div className="form-group">
               <label>Shares / Units</label>
-              <input 
-                type="number" 
-                step="any" 
-                name="shares" 
-                value={formData.shares} 
-                onChange={handleChange} 
-                required 
+              <input
+                type="number"
+                step="any"
+                name="shares"
+                value={formData.shares}
+                onChange={handleChange}
+                required
               />
             </div>
             <div className="form-group">
-              <label>Price per Share / Amount</label>
-              <input 
-                type="number" 
-                step="any" 
-                name="price" 
-                value={formData.price} 
-                onChange={handleChange} 
-                required 
+              <label>Price per share / amount</label>
+              <input
+                type="number"
+                step="any"
+                name="price"
+                value={formData.price}
+                onChange={handleChange}
+                required
               />
+              {formData.currency === 'ILA' ? (
+                <p className="form-hint">Amount in agorot (ILA). 100 agorot = ₪1.00 ILS.</p>
+              ) : null}
             </div>
           </div>
 
@@ -151,25 +289,19 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
               <label>Currency</label>
               <select name="currency" value={formData.currency} onChange={handleChange}>
                 <option value="USD">USD</option>
-                <option value="ILS">ILS</option>
-                <option value="EUR">EUR</option>
-                <option value="GBP">GBP</option>
+                <option value="ILA">ILA (agorot)</option>
               </select>
             </div>
             <div className="form-group">
               <label>Date</label>
-              <input 
-                type="date" 
-                name="date" 
-                value={formData.date} 
-                onChange={handleChange} 
-                required 
-              />
+              <input type="date" name="date" value={formData.date} onChange={handleChange} required />
             </div>
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn secondary" onClick={closeModal}>Cancel</button>
+            <button type="button" className="btn secondary" onClick={closeModal}>
+              Cancel
+            </button>
             <button type="submit" className="btn primary" disabled={loading}>
               {loading ? 'Processing...' : 'Add Transaction'}
             </button>

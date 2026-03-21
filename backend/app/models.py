@@ -1,5 +1,5 @@
 from decimal import Decimal
-from sqlalchemy import Column, Integer, String, Numeric, Date, DateTime, func
+from sqlalchemy import Column, Integer, String, Numeric, Date, DateTime, UniqueConstraint, func
 from sqlalchemy.orm import validates
 from .database import Base
 
@@ -54,3 +54,18 @@ class PortfolioHistory(Base):
     total_value_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False)
     # Realized + unrealized P&L (same accounting as portfolio summary), mark-to-market each day.
     total_pnl_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False, default=Decimal("0"))
+
+
+class StockSplit(Base):
+    """Yahoo-reported stock split factors (multiplicative, e.g. 2.0 = 2:1 forward)."""
+
+    __tablename__ = "stock_splits"
+    __table_args__ = (
+        UniqueConstraint("ticker", "split_date", name="uq_stock_splits_ticker_date"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    ticker = Column(String, nullable=False, index=True)
+    split_date = Column(Date, nullable=False)
+    ratio = Column(Numeric(18, 8, asdecimal=True), nullable=False)
+    fetched_at = Column(DateTime, nullable=False)

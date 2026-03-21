@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .database import engine, Base, run_sqlite_migrations
-from .api.endpoints import transactions, portfolio
+from .api.endpoints import transactions, portfolio, market
 
 # Initialize DB
 Base.metadata.create_all(bind=engine)
@@ -12,7 +12,12 @@ app = FastAPI(title="PortfolioTracker API")
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    # Any Vite port (or other local dev servers) when the UI calls the API directly.
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -20,6 +25,7 @@ app.add_middleware(
 
 app.include_router(transactions.router, prefix="/api")
 app.include_router(portfolio.router, prefix="/api")
+app.include_router(market.router, prefix="/api")
 
 @app.get("/health")
 def health_check():
