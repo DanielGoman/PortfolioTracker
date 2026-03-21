@@ -104,3 +104,10 @@ def run_sqlite_migrations() -> None:
             conn.execute(
                 text("CREATE INDEX ix_ticker_list_entries_kind ON ticker_list_entries (list_kind)")
             )
+
+    insp = inspect(engine)
+    if insp.has_table("market_prices"):
+        mpc = {c["name"] for c in insp.get_columns("market_prices")}
+        if "quote_currency" not in mpc:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE market_prices ADD COLUMN quote_currency VARCHAR(8)"))

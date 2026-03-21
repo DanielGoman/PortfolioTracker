@@ -11,19 +11,28 @@ def test_fetch_live_prices_mock(test_db):
     with patch("yfinance.Tickers") as mock_tickers:
         mock_aapl = MagicMock()
         # Mock fast_info as a dict-like object
-        mock_aapl.fast_info = {"last_price": 150.0, "previous_close": 145.0}
-        
+        mock_aapl.fast_info = {
+            "last_price": 150.0,
+            "previous_close": 145.0,
+            "currency": "USD",
+        }
+
         mock_tickers.return_value.tickers = {"AAPL": mock_aapl}
-        
+
         prices = MarketService.fetch_live_prices(["AAPL"])
         assert "AAPL" in prices
         assert prices["AAPL"]["price"] == Decimal("150.0")
         assert prices["AAPL"]["yesterday_close"] == Decimal("145.0")
+        assert prices["AAPL"]["quote_currency"] == "USD"
 
 def test_update_prices_cache(test_db: Session):
     with patch.object(MarketService, "fetch_live_prices") as mock_fetch:
         mock_fetch.return_value = {
-            "AAPL": {"price": Decimal("150.0"), "yesterday_close": Decimal("145.0")}
+            "AAPL": {
+                "price": Decimal("150.0"),
+                "yesterday_close": Decimal("145.0"),
+                "quote_currency": "USD",
+            }
         }
         
         # First call should succeed

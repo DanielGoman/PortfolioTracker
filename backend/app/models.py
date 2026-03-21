@@ -40,6 +40,8 @@ class MarketPrice(Base):
     ticker = Column(String, nullable=False, unique=True, index=True)
     price = Column(Numeric(18, 4, asdecimal=True), nullable=False)
     yesterday_close = Column(Numeric(18, 4, asdecimal=True), nullable=False)
+    """Yahoo quote currency for price/yesterday_close (USD, ILA agorot for .TA, etc.)."""
+    quote_currency = Column(String(8), nullable=True)
     last_updated = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 class SystemMetadata(Base):

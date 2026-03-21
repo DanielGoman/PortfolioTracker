@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from ... import crud, schemas, models
 from ...currency import quote_native_to_ils_per_share
 from ...database import SessionLocal
@@ -12,6 +12,29 @@ from decimal import Decimal
 from datetime import date, timedelta
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
+
+
+def _normalized_quote_currency(mp: Optional[models.MarketPrice], t_sym: str, ledger_ccy: str) -> str:
+    """
+    Currency unit for Yahoo/cache `price` (not ledger txn currency).
+    ILA = agorot per share for .TA-style quotes; USD etc. × FX to ILS.
+    """
+    q = (mp.quote_currency or "").strip().upper() if mp else ""
+    if q == "ILS":
+        q = "ILA"
+    if not q:
+        ext = MarketService.get_quote_currency(t_sym)
+        if ext:
+            q = ext.strip().upper()
+            if q == "ILS":
+                q = "ILA"
+    if not q:
+        lc = (ledger_ccy or "USD").strip().upper()
+        if lc == "ILS":
+            lc = "ILA"
+        q = lc
+    return q
+
 
 # Dependency
 def get_db():
@@ -124,7 +147,11 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
     fx_tickers = [f"{c}ILS=X" for c in currencies if c not in _no_fx_ticker]
 
     if refresh:
-        MarketService.update_prices_cache(db, active_tickers + fx_tickers)
+        _refresh_syms = [t.strip().upper() for t in active_tickers if t and str(t).strip()]
+        _refresh_list = _refresh_syms + fx_tickers
+        if _refresh_syms and any(".TA" not in s for s in _refresh_syms) and "USDILS=X" not in _refresh_list:
+            _refresh_list.append("USDILS=X")
+        MarketService.update_prices_cache(db, _refresh_list)
         sync_dividends_for_tickers(db, _raw_positive_equity_tickers(transactions))
         HistoryService.recalculate_history(db)
         transactions = db.query(models.Transaction).order_by(models.Transaction.date, models.Transaction.id).all()
@@ -140,9 +167,15 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         fx_tickers = [f"{c}ILS=X" for c in currencies if c not in _no_fx_ticker]
     
     # Fetch all current prices from DB (Cache)
-    all_market_tickers = active_tickers + fx_tickers
+    # Canonical uppercase: ledger tickers may differ in case from MarketPrice rows (Yahoo/cache).
+    _sym_upper = [t.strip().upper() for t in active_tickers if t and str(t).strip()]
+    # US/global listings quote in USD; ledger may still show ILA — load USD FX when needed.
+    _fx_extra = list(fx_tickers)
+    if _sym_upper and any(".TA" not in s for s in _sym_upper) and "USDILS=X" not in _fx_extra:
+        _fx_extra.append("USDILS=X")
+    all_market_tickers = list(dict.fromkeys(_sym_upper + _fx_extra))
     prices_list = db.query(models.MarketPrice).filter(models.MarketPrice.ticker.in_(all_market_tickers)).all()
-    prices_map = {p.ticker: p for p in prices_list}
+    prices_map = {p.ticker.strip().upper(): p for p in prices_list}
     
     result_positions = []
     total_value_ils = Decimal("0")
@@ -157,19 +190,21 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         avg_cost_ils = data["avg_cost_ils"]
         currency = data["currency"]
         
-        # Get current price and fx rate
-        price_data = prices_map.get(ticker)
-        fx_ticker = f"{currency}ILS=X"
-        fx_data = prices_map.get(fx_ticker) if currency not in ("ILS", "ILA") else None
-        
+        # Get current price and fx rate (match cache on canonical symbol)
+        t_sym = ticker.strip().upper()
+        price_data = prices_map.get(t_sym)
+        quote_ccy = _normalized_quote_currency(price_data, t_sym, currency)
+        fx_ticker_q = f"{quote_ccy}ILS=X"
+        fx_data_q = prices_map.get(fx_ticker_q) if quote_ccy not in ("ILS", "ILA") else None
+
         native = price_data.price if price_data else Decimal("0")
         native_y = price_data.yesterday_close if price_data else Decimal("0")
-        fx_rate = fx_data.price if fx_data else Decimal("1.0")
-        prev_fx_rate = fx_data.yesterday_close if fx_data else Decimal("1.0")
+        fx_rate = fx_data_q.price if fx_data_q else Decimal("1.0")
+        prev_fx_rate = fx_data_q.yesterday_close if fx_data_q else Decimal("1.0")
 
-        # ILA: Yahoo/cache quotes .TA in agorot; avg_cost_ils and ils_value are in shekels.
-        price_per_share_ils = quote_native_to_ils_per_share(currency, native, fx_rate)
-        yest_per_share_ils = quote_native_to_ils_per_share(currency, native_y, prev_fx_rate)
+        # quote_ccy describes native units (Yahoo); ledger currency only used as fallback for quote_ccy.
+        price_per_share_ils = quote_native_to_ils_per_share(quote_ccy, native, fx_rate)
+        yest_per_share_ils = quote_native_to_ils_per_share(quote_ccy, native_y, prev_fx_rate)
 
         market_value_ils = shares * price_per_share_ils
         cost_basis_ils = shares * avg_cost_ils
@@ -184,7 +219,7 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         total_unrealized_pnl_ils += unrealized_pnl_ils
         total_day_change_ils += day_change_ils
         
-        t_u = ticker.strip().upper()
+        t_u = t_sym
         result_positions.append(
             schemas.Position(
                 ticker=ticker,

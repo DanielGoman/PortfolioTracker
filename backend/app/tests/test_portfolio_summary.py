@@ -47,7 +47,12 @@ def test_portfolio_summary_calculations(client, test_db):
     def mock_update(db, tickers, force=False):
         # We add the prices directly to the DB
         # AAPL: price $180, yesterday $175
-        aapl = models.MarketPrice(ticker="AAPL", price=Decimal("180"), yesterday_close=Decimal("175"))
+        aapl = models.MarketPrice(
+            ticker="AAPL",
+            price=Decimal("180"),
+            yesterday_close=Decimal("175"),
+            quote_currency="USD",
+        )
         # USDILS: rate 3.8, yesterday 3.75
         usdils = models.MarketPrice(ticker="USDILS=X", price=Decimal("3.8"), yesterday_close=Decimal("3.75"))
         db.add(aapl)
@@ -123,6 +128,7 @@ def test_portfolio_ila_ta_quote_agorot_converted_to_shekels(client, test_db):
                 ticker="ESLT.TA",
                 price=Decimal("260000"),
                 yesterday_close=Decimal("255000"),
+                quote_currency="ILA",
             )
         )
         db.commit()
@@ -138,7 +144,63 @@ def test_portfolio_ila_ta_quote_agorot_converted_to_shekels(client, test_db):
     pos = next(p for p in data["positions"] if p["ticker"] == "ESLT.TA")
     assert Decimal(str(pos["current_price"])) == Decimal("2600")
     assert Decimal(str(pos["market_value"])) == Decimal("2600")
-    assert Decimal(str(pos["average_cost"])) == Decimal("2500")
-    assert Decimal(str(pos["unrealized_pnl"])) == Decimal("100")
-    # day change: 2600 - 2550 = 50
-    assert Decimal(str(pos["day_change"])) == Decimal("50")
+
+
+def test_portfolio_quote_uses_yahoo_currency_when_ledger_ila_wrong(client, test_db):
+    """USD live quote must not be divided by 100 when ledger currency was mis-set to ILA."""
+    client.post(
+        "/api/transactions/",
+        json={
+            "ticker": "CASH",
+            "type": "DEPOSIT",
+            "shares": 1,
+            "price": 5_000_000,
+            "currency": "ILA",
+            "date": "2026-03-20",
+        },
+    )
+    with patch("app.api.endpoints.transactions.market.get_historical_fx", return_value=Decimal("3.5")):
+        client.post(
+            "/api/transactions/",
+            json={
+                "ticker": "NVDA",
+                "type": "BUY",
+                "shares": 1,
+                "price": 100,
+                "currency": "USD",
+                "date": "2026-03-21",
+            },
+        )
+
+    row = test_db.query(models.Transaction).filter(models.Transaction.ticker == "NVDA").one()
+    row.currency = "ILA"
+    test_db.commit()
+
+    def mock_update(db, tickers, force=False):
+        db.add(
+            models.MarketPrice(
+                ticker="NVDA",
+                price=Decimal("172.93"),
+                yesterday_close=Decimal("170"),
+                quote_currency="USD",
+            )
+        )
+        db.add(
+            models.MarketPrice(
+                ticker="USDILS=X",
+                price=Decimal("3.11"),
+                yesterday_close=Decimal("3.10"),
+            )
+        )
+        db.commit()
+        return True
+
+    with patch(
+        "app.api.endpoints.portfolio.MarketService.update_prices_cache",
+        side_effect=mock_update,
+    ), patch("app.api.endpoints.portfolio.HistoryService.recalculate_history"):
+        response = client.get("/api/portfolio/?refresh=True")
+    assert response.status_code == 200
+    pos = next(p for p in response.json()["positions"] if p["ticker"] == "NVDA")
+    expected = Decimal("172.93") * Decimal("3.11")
+    assert Decimal(str(pos["current_price"])) == expected

@@ -62,6 +62,7 @@ def test_portfolio_doubles_shares_after_two_for_one_split(client, test_db):
             ticker="SPLT",
             price=Decimal("50"),
             yesterday_close=Decimal("48"),
+            quote_currency="USD",
         )
     )
     test_db.add(

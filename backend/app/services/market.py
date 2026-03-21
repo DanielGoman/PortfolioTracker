@@ -180,26 +180,36 @@ class MarketService:
                     # try fast_info first
                     price = None
                     prev_close = None
-                    
+                    quote_ccy = None
+
                     try:
-                        price = t.fast_info.get('last_price')
-                        prev_close = t.fast_info.get('previous_close')
+                        fi = t.fast_info
+                        price = fi.get("last_price")
+                        prev_close = fi.get("previous_close")
+                        quote_ccy = fi.get("currency")
                     except Exception:
                         pass
-                    
+
                     # Fallback to info if fast_info fails or missing data
-                    if price is None or prev_close is None:
+                    if price is None or prev_close is None or not quote_ccy:
                         try:
                             info = t.info
                             price = price or info.get("regularMarketPrice")
                             prev_close = prev_close or info.get("previousClose")
+                            quote_ccy = quote_ccy or info.get("currency")
                         except Exception:
                             pass
-                    
+
+                    if quote_ccy:
+                        quote_ccy = str(quote_ccy).strip().upper()
+                        if quote_ccy == "ILS":
+                            quote_ccy = "ILA"
+
                     if price is not None and prev_close is not None:
                         results[ticker_symbol] = {
                             "price": Decimal(str(float(price))),
-                            "yesterday_close": Decimal(str(float(prev_close)))
+                            "yesterday_close": Decimal(str(float(prev_close))),
+                            "quote_currency": quote_ccy,
                         }
                 except Exception as e:
                     print(f"Error fetching data for {ticker_symbol}: {e}")
@@ -243,16 +253,20 @@ class MarketService:
         
         for ticker, data in live_data.items():
             db_price = db.query(models.MarketPrice).filter(models.MarketPrice.ticker == ticker).first()
+            qcc = data.get("quote_currency")
             if db_price:
                 db_price.price = data["price"]
                 db_price.yesterday_close = data["yesterday_close"]
                 db_price.last_updated = now
+                if qcc:
+                    db_price.quote_currency = qcc
             else:
                 db_price = models.MarketPrice(
                     ticker=ticker,
                     price=data["price"],
                     yesterday_close=data["yesterday_close"],
-                    last_updated=now
+                    quote_currency=qcc,
+                    last_updated=now,
                 )
                 db.add(db_price)
         
