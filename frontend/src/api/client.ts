@@ -34,6 +34,19 @@ export interface PortfolioResponse {
   positions: Position[];
 }
 
+export interface HistoryPoint {
+  date: string;
+  total_value_ils: number;
+  /** Realized + unrealized P&L vs average cost (matches portfolio summary). */
+  total_pnl_ils: number;
+}
+
+export interface HistoryResponse {
+  points: HistoryPoint[];
+  /** First BUY date; % mode uses first NAV on/after this (skips pre-investment cash). */
+  pct_baseline_date?: string | null;
+}
+
 export interface Transaction {
   id: number;
   ticker: string;
@@ -115,6 +128,23 @@ export const addTransaction = async (data: TransactionCreate): Promise<Transacti
 export const deleteTransaction = async (id: number): Promise<{ status: string; id: number }> => {
   const response = await apiClient.delete<{ status: string; id: number }>(`/api/transactions/${id}`);
   return response.data;
+};
+
+export const deleteAllTransactions = async (): Promise<{ status: string; deleted: number }> => {
+  const response = await apiClient.delete<{ status: string; deleted: number }>('/api/transactions/all');
+  return response.data;
+};
+
+export const fetchPortfolioHistory = async (range: string = '1M'): Promise<HistoryResponse> => {
+  const response = await apiClient.get<any>(`/api/portfolio/history?range=${range}`);
+  return {
+    points: response.data.points.map((p: any) => ({
+      date: p.date,
+      total_value_ils: toNum(p.total_value_ils),
+      total_pnl_ils: toNum(p.total_pnl_ils),
+    })),
+    pct_baseline_date: response.data.pct_baseline_date ?? null,
+  };
 };
 
 export default apiClient;

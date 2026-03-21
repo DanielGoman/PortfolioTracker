@@ -1,10 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .database import engine, Base
+from .database import engine, Base, run_sqlite_migrations
 from .api.endpoints import transactions, portfolio
 
 # Initialize DB
 Base.metadata.create_all(bind=engine)
+run_sqlite_migrations()
 
 app = FastAPI(title="PortfolioTracker API")
 

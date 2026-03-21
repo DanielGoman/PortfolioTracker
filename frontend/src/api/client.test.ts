@@ -27,6 +27,8 @@ describe('API Client', () => {
 
     const result = await fetchPortfolio();
     expect(apiClient.get).toHaveBeenCalledWith('/api/portfolio/?refresh=false');
-    expect(result).toEqual(mockData);
+    expect(result.positions).toEqual([]);
+    expect(result.summary.total_value_ils).toBe(0);
+    expect(result.summary.cash_balance_ils).toBe(0);
   });
 });

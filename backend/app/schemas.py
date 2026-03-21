@@ -54,9 +54,12 @@ class PortfolioResponse(BaseModel):
 class PortfolioHistoryPoint(BaseModel):
     date: date
     total_value_ils: Decimal
+    total_pnl_ils: Decimal
 
     class Config:
         from_attributes = True
 
 class PortfolioHistoryResponse(BaseModel):
     points: List[PortfolioHistoryPoint]
+    # First BUY date; % chart uses NAV on/after this day as baseline (avoids cash-only pre-invested days).
+    pct_baseline_date: Optional[date] = None

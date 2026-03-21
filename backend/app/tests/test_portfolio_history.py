@@ -63,16 +63,20 @@ def test_recalculate_history_basic(test_db: Session):
         # Day 1: Just Cash (10,000 ILS)
         assert history[0].date == day1
         assert history[0].total_value_ils == Decimal("10000")
-        
+        assert history[0].total_pnl_ils == Decimal("0")
+
         # Day 2: Cash (4750) + AAPL (10 * 150 * 3.5 = 5250) = 10000 ILS
         # Wait, if I bought AAPL on day 2, at EOD I have 10 AAPL and 4750 cash.
         # Market price on day 2 is 150, FX is 3.5. Total value = 4750 + 10*150*3.5 = 10000.
         assert history[1].date == day2
         assert history[1].total_value_ils == Decimal("10000")
-        
-        # Day 3: Cash (4750) + AAPL (10 * 160 * 3.6 = 5760) = 10510 ILS
+        assert history[1].total_pnl_ils == Decimal("0")
+
+        # Day 3: Cash (4750) + AAPL (10 * 160 * 3.6 = 5760) = 10510 ILS;
+        # unrealized = 5760 - 5250 = 510 (avg cost 525 ILS/share from day-2 BUY)
         assert history[2].date == day3
         assert float(history[2].total_value_ils) == 10510.0
+        assert float(history[2].total_pnl_ils) == 510.0
 
 def test_recalculate_history_empty(test_db: Session):
     HistoryService.recalculate_history(test_db)

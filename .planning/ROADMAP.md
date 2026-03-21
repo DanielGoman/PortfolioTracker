@@ -51,9 +51,15 @@ Plans:
 **Goal:** Implement time-series calculations and historical charts.
 
 - **Requirements:** HIST-01, HIST-02
+- **Plans:** 3 plans
 - **Success Criteria:**
   1. System can calculate historical daily portfolio value from the transaction log.
   2. Line chart displays portfolio value growth over time correctly.
+
+Plans:
+- [x] 04-01-PLAN.md — Data Infrastructure: PortfolioHistory model and Batch Market Data fetching.
+- [x] 04-02-PLAN.md — History Service: Ledger reconstruction logic and API endpoint.
+- [x] 04-03-PLAN.md — Visualization: Interactive PortfolioChart with ranges and ILS/% toggles.
 
 ### Phase 5: Corporate Actions (Splits)
 **Goal:** Finalize accuracy with automatic stock split adjustments.

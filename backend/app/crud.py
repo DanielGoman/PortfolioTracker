@@ -30,6 +30,11 @@ def delete_transaction(db: Session, transaction_id: int):
         db.commit()
     return db_transaction
 
+def delete_all_transactions(db: Session) -> int:
+    n = db.query(models.Transaction).delete()
+    db.commit()
+    return n
+
 def get_cash_balance(db: Session) -> Decimal:
     balance = db.query(
         func.sum(

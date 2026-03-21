@@ -168,6 +168,35 @@ svg:focus {
   align-items: center;
 }
 
+.transaction-controls-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btn-delete-all {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background-color: rgba(244, 67, 54, 0.12);
+  border: 1px solid rgba(244, 67, 54, 0.45);
+  border-radius: var(--border-radius);
+  font-size: 0.9rem;
+  color: var(--pnl-down);
+  transition: all 0.2s;
+}
+
+.btn-delete-all:hover:not(:disabled) {
+  background-color: rgba(244, 67, 54, 0.22);
+  border-color: var(--pnl-down);
+}
+
+.btn-delete-all:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .transaction-list-view .table-card {
   flex: 1;
   display: flex;
@@ -510,4 +539,63 @@ input:focus, select:focus {
 .filter-group select {
   padding: 0.4rem 0.75rem;
   font-size: 0.9rem;
+}
+
+/* Portfolio Chart */
+.portfolio-chart-card {
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1.5rem;
+}
+
+.chart-toggles {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.range-selector, .view-mode-toggle {
+  display: flex;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.range-btn, .toggle-btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+
+.range-btn:hover, .toggle-btn:hover {
+  color: var(--text-primary);
+}
+
+.range-btn.active, .toggle-btn.active {
+  background-color: var(--bg-hover);
+  color: var(--accent-mint);
+}
+
+.chart-wrapper {
+  width: 100%;
+  height: 350px;
+  margin-top: 1rem;
+}
+
+.chart-loading {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-style: italic;
 }

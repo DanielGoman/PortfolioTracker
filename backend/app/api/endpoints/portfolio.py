@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from typing import List, Dict
+from pathlib import Path
 from ... import crud, schemas, models
 from ...database import SessionLocal
 from ...services.market import MarketService
 from decimal import Decimal
+from datetime import date, timedelta
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -17,8 +19,34 @@ def get_db():
         db.close()
 
 @router.get("/", response_model=schemas.PortfolioResponse)
-def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
+def read_portfolio(request: Request, refresh: bool = False, db: Session = Depends(get_db)):
     """Calculate comprehensive portfolio summary including P&L and Day Change."""
+    # region agent log
+    try:
+        import json as _aj
+        import time as _at
+        _log = Path(__file__).resolve().parents[4] / "debug-6e21b2.log"
+        with open(_log, "a", encoding="utf-8") as _f:
+            _f.write(
+                _aj.dumps(
+                    {
+                        "sessionId": "6e21b2",
+                        "runId": "pre-fix",
+                        "hypothesisId": "H1-H5",
+                        "location": "portfolio.py:read_portfolio",
+                        "message": "request received",
+                        "data": {
+                            "origin": request.headers.get("origin"),
+                            "refresh": refresh,
+                        },
+                        "timestamp": int(_at.time() * 1000),
+                    }
+                )
+                + "\n"
+            )
+    except Exception:
+        pass
+    # endregion
     # Process transactions in chronological order for correct average cost calculation
     transactions = db.query(models.Transaction).order_by(models.Transaction.date, models.Transaction.id).all()
     
@@ -33,6 +61,10 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
                 "avg_cost_ils": Decimal("0"),
                 "currency": t.currency
             }
+        else:
+            # Always use the most recent currency for the asset
+            if t.ticker != "CASH":
+                positions_data[ticker]["currency"] = t.currency
         
         if t.type == "BUY":
             new_shares = positions_data[ticker]["shares"] + t.shares
@@ -119,6 +151,7 @@ def read_portfolio(refresh: bool = False, db: Session = Depends(get_db)):
         ))
     
     cash_balance_ils = crud.get_cash_balance(db)
+    total_value_ils += cash_balance_ils
     total_pnl_ils = total_unrealized_pnl_ils + realized_pnl_ils
     
     # Avoid division by zero for day_change_pct
@@ -145,3 +178,35 @@ def read_cash_balance(db: Session = Depends(get_db)):
     """Retrieve current cash balance from the ledger."""
     balance = crud.get_cash_balance(db)
     return {"balance_ils": balance}
+
+@router.get("/history", response_model=schemas.PortfolioHistoryResponse)
+def read_portfolio_history(range: str = "1M", db: Session = Depends(get_db)):
+    """Retrieve historical portfolio value data points."""
+    query = db.query(models.PortfolioHistory).order_by(models.PortfolioHistory.date)
+    
+    today = date.today()
+    if range == "1M":
+        start_date = today - timedelta(days=30)
+        query = query.filter(models.PortfolioHistory.date >= start_date)
+    elif range == "3M":
+        start_date = today - timedelta(days=90)
+        query = query.filter(models.PortfolioHistory.date >= start_date)
+    elif range == "YTD":
+        start_date = date(today.year, 1, 1)
+        query = query.filter(models.PortfolioHistory.date >= start_date)
+    elif range == "1Y":
+        start_date = today - timedelta(days=365)
+        query = query.filter(models.PortfolioHistory.date >= start_date)
+    # "ALL" or unknown ranges will return all available data
+    
+    points = query.all()
+
+    first_buy = (
+        db.query(models.Transaction)
+        .filter(models.Transaction.type == "BUY")
+        .order_by(models.Transaction.date, models.Transaction.id)
+        .first()
+    )
+    pct_baseline_date = first_buy.date if first_buy else None
+
+    return {"points": points, "pct_baseline_date": pct_baseline_date}

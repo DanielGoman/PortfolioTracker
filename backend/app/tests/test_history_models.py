@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+
 from ..models import PortfolioHistory
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -7,7 +8,8 @@ from sqlalchemy.exc import IntegrityError
 def test_create_portfolio_history(test_db):
     history_entry = PortfolioHistory(
         date=date(2023, 1, 1),
-        total_value_ils=Decimal("1000.50")
+        total_value_ils=Decimal("1000.50"),
+        total_pnl_ils=Decimal("0"),
     )
     test_db.add(history_entry)
     test_db.commit()
@@ -19,14 +21,16 @@ def test_create_portfolio_history(test_db):
 def test_unique_date_constraint(test_db):
     history_entry1 = PortfolioHistory(
         date=date(2023, 1, 1),
-        total_value_ils=Decimal("1000.50")
+        total_value_ils=Decimal("1000.50"),
+        total_pnl_ils=Decimal("0"),
     )
     test_db.add(history_entry1)
     test_db.commit()
 
     history_entry2 = PortfolioHistory(
         date=date(2023, 1, 1),
-        total_value_ils=Decimal("2000.00")
+        total_value_ils=Decimal("2000.00"),
+        total_pnl_ils=Decimal("0"),
     )
     test_db.add(history_entry2)
     with pytest.raises(IntegrityError):

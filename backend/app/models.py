@@ -1,3 +1,4 @@
+from decimal import Decimal
 from sqlalchemy import Column, Integer, String, Numeric, Date, DateTime, func
 from sqlalchemy.orm import validates
 from .database import Base
@@ -51,3 +52,5 @@ class PortfolioHistory(Base):
 
     date = Column(Date, primary_key=True, index=True)
     total_value_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False)
+    # Realized + unrealized P&L (same accounting as portfolio summary), mark-to-market each day.
+    total_pnl_ils = Column(Numeric(18, 4, asdecimal=True), nullable=False, default=Decimal("0"))

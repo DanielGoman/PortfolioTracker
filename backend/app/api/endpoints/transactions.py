@@ -4,6 +4,7 @@ from typing import List
 from ... import crud, schemas, models
 from ...database import SessionLocal
 from ...services import market
+from ...services.history import HistoryService
 from decimal import Decimal
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
@@ -50,16 +51,32 @@ def create_transaction(transaction: schemas.TransactionCreate, db: Session = Dep
             
         ils_value = transaction.price * calc_shares * fx_rate
         
-        return crud.create_transaction(db, transaction, asset_name, fx_rate, ils_value)
+        db_transaction = crud.create_transaction(db, transaction, asset_name, fx_rate, ils_value)
+        
+        # 4. Update Portfolio History
+        HistoryService.recalculate_history(db)
+        
+        return db_transaction
     except Exception as e:
         import traceback
         print(f"ERROR creating transaction: {e}")
         print(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.delete("/all")
+def delete_all_transactions(db: Session = Depends(get_db)):
+    """Remove every transaction and clear portfolio history."""
+    deleted = crud.delete_all_transactions(db)
+    HistoryService.recalculate_history(db)
+    return {"status": "success", "deleted": deleted}
+
 @router.delete("/{transaction_id}")
 def delete_transaction(transaction_id: int, db: Session = Depends(get_db)):
     db_transaction = crud.delete_transaction(db, transaction_id)
     if not db_transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    # Update Portfolio History
+    HistoryService.recalculate_history(db)
+    
     return {"status": "success", "id": transaction_id}

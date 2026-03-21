@@ -9,9 +9,9 @@ See: .planning/PROJECT.md (updated 2026-03-20)
 
 ## Status Summary
 
-- **Phase:** Phase 4 (Portfolio History)
-- **Progress:** 60% (Frontend core complete)
-- **Status:** Phase 3 complete and verified. Ready to begin Phase 4.
+- **Phase:** Phase 5 (Corporate Actions)
+- **Progress:** 90% (History and visualization complete)
+- **Status:** Phase 4 complete and verified. Ready for the final phase.
 
 ## Recent Progress
 
@@ -19,14 +19,17 @@ See: .planning/PROJECT.md (updated 2026-03-20)
   - Completed Phase 1: Core Transaction Layer.
   - Completed Phase 2: Holdings & Market Integration.
   - Completed Phase 3: Dashboard & UI.
-  - Implemented React/Vite frontend with sidebar navigation and dark theme.
-  - Built real-time Dashboard with Recharts and color-coded holdings.
-  - Added Transaction Management with native <dialog> modal and audit list.
-  - Verified all Phase 3 features with production build.
+  - Completed Phase 4 Plan 01: Data Infrastructure.
+  - Completed Phase 4 Plan 02: History Service & Sync.
+  - Completed Phase 4 Plan 03: Visualization.
+  - Implemented persistent portfolio history tracking with daily snapshots.
+  - Developed an interactive AreaChart with gradient fill and range selectors.
+  - Integrated dual-view toggle (ILS vs % Growth) and data aggregation.
+  - Verified end-to-end sync between ledger changes and historical charts.
 
 ## Next Action
 
-- **Task:** Run `/gsd:discuss-phase 4` to clarify historical charting requirements.
+- **Task:** Execute Phase 4 Plan 02: History Service & Sync.
 
 ## Session Continuity
 

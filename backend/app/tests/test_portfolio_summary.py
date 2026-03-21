@@ -63,15 +63,15 @@ def test_portfolio_summary_calculations(client, test_db):
         summary = data["summary"]
         assert Decimal(str(summary["realized_pnl_ils"])) == Decimal("392.5")
         assert Decimal(str(summary["unrealized_pnl_ils"])) == Decimal("2002.5")
-        assert Decimal(str(summary["total_value_ils"])) == Decimal("10260.0")
+        # Stock 10260 ILS + cash 12135 (20k - buys + sell proceeds)
+        assert Decimal(str(summary["total_value_ils"])) == Decimal("22395.0")
         assert Decimal(str(summary["day_change_ils"])) == Decimal("416.25")
         
         # Total P&L = 2002.5 + 392.5 = 2395.0
         assert Decimal(str(summary["total_pnl_ils"])) == Decimal("2395.0")
         
-        # Day Change % relative to start value (9843.75)
-        # 416.25 / 9843.75 * 100 = 4.22857%
-        expected_pct = (Decimal("416.25") / Decimal("9843.75")) * 100
+        # Day change % uses total portfolio (cash + positions) as denominator
+        expected_pct = (Decimal("416.25") / (Decimal("22395.0") - Decimal("416.25"))) * 100
         assert round(Decimal(str(summary["day_change_pct"])), 4) == round(expected_pct, 4)
         
         # Position check

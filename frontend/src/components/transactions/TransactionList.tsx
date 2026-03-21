@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { fetchTransactions, deleteTransaction } from '../../api/client';
+import { fetchTransactions, deleteTransaction, deleteAllTransactions } from '../../api/client';
 import type { Transaction } from '../../api/client';
 import { 
   Trash2, 
@@ -18,6 +18,7 @@ const TransactionList: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>('ALL');
+  const [clearingAll, setClearingAll] = useState(false);
 
   const loadTransactions = async () => {
     setLoading(true);
@@ -42,6 +43,27 @@ const TransactionList: React.FC = () => {
     } catch (err) {
       console.error('Failed to delete transaction:', err);
       alert('Failed to delete transaction.');
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    if (transactions.length === 0) return;
+    if (
+      !window.confirm(
+        'Delete ALL transactions? This cannot be undone. Portfolio history will be cleared.'
+      )
+    ) {
+      return;
+    }
+    setClearingAll(true);
+    try {
+      await deleteAllTransactions();
+      setTransactions([]);
+    } catch (err) {
+      console.error('Failed to delete all transactions:', err);
+      alert('Failed to delete all transactions.');
+    } finally {
+      setClearingAll(false);
     }
   };
 
@@ -111,14 +133,26 @@ const TransactionList: React.FC = () => {
           </select>
         </div>
         
-        <button 
-          className={`btn-refresh ${loading ? 'loading' : ''}`} 
-          onClick={() => loadTransactions()}
-          disabled={loading}
-        >
-          <RefreshCw size={16} className={loading ? 'spin' : ''} />
-          <span>{loading ? 'Refreshing...' : 'Refresh List'}</span>
-        </button>
+        <div className="transaction-controls-actions">
+          <button
+            type="button"
+            className="btn-delete-all"
+            onClick={() => void handleDeleteAll()}
+            disabled={loading || clearingAll || transactions.length === 0}
+            title="Remove every transaction"
+          >
+            <Trash2 size={16} />
+            <span>{clearingAll ? 'Clearing…' : 'Delete all'}</span>
+          </button>
+          <button 
+            className={`btn-refresh ${loading ? 'loading' : ''}`} 
+            onClick={() => loadTransactions()}
+            disabled={loading}
+          >
+            <RefreshCw size={16} className={loading ? 'spin' : ''} />
+            <span>{loading ? 'Refreshing...' : 'Refresh List'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="card table-card">

@@ -27,7 +27,7 @@ class HistoryService:
         tickers = set()
         currencies = set()
         ticker_currencies = {}
-        
+
         for t in transactions:
             if t.ticker and t.ticker.upper() != "CASH":
                 tickers.add(t.ticker.upper())
@@ -35,22 +35,19 @@ class HistoryService:
                 ticker_currencies[t.ticker.upper()] = t.currency.upper()
 
         # 3. Batch fetch historical prices and FX rates
-        # Price map: date -> ticker -> price
         price_history = MarketService.get_historical_prices_batch(list(tickers), min_date, max_date)
-        # FX map: date -> currency -> rate (to ILS)
         fx_history = MarketService.get_historical_fx_batch(list(currencies), min_date, max_date)
 
         # 4. Iterate through each day and reconstruct history
-        holdings: Dict[str, Decimal] = {} # ticker -> shares
+        positions_data: Dict[str, Dict] = {}
         cash_balance_ils = Decimal("0")
+        realized_pnl_ils = Decimal("0")
         history_points: List[models.PortfolioHistory] = []
-        
-        # Track last known prices/FX for weekends/holidays
+
         last_prices: Dict[str, Decimal] = {t: Decimal("0") for t in tickers}
         last_fx: Dict[str, Decimal] = {c: Decimal("1.0") for c in currencies}
         last_fx["ILS"] = Decimal("1.0")
 
-        # Group transactions by date for efficiency
         tx_by_date: Dict[date, List[models.Transaction]] = {}
         for t in transactions:
             if t.date not in tx_by_date:
@@ -59,50 +56,82 @@ class HistoryService:
 
         current_date = min_date
         while current_date <= max_date:
-            # Update holdings and cash based on transactions on this day
             if current_date in tx_by_date:
                 for t in tx_by_date[current_date]:
+                    ticker = t.ticker
+                    if ticker not in positions_data:
+                        positions_data[ticker] = {
+                            "shares": Decimal("0"),
+                            "avg_cost_ils": Decimal("0"),
+                            "currency": t.currency,
+                        }
+                    else:
+                        if ticker != "CASH":
+                            positions_data[ticker]["currency"] = t.currency
+
                     if t.type == "BUY":
-                        holdings[t.ticker] = holdings.get(t.ticker, Decimal("0")) + t.shares
+                        new_shares = positions_data[ticker]["shares"] + t.shares
+                        if new_shares > 0:
+                            old_total_cost = positions_data[ticker]["shares"] * positions_data[ticker]["avg_cost_ils"]
+                            new_total_cost = t.shares * (t.price * t.fx_rate)
+                            positions_data[ticker]["avg_cost_ils"] = (old_total_cost + new_total_cost) / new_shares
+                        positions_data[ticker]["shares"] = new_shares
                         cash_balance_ils -= t.ils_value
                     elif t.type == "SELL":
-                        holdings[t.ticker] = holdings.get(t.ticker, Decimal("0")) - t.shares
+                        sell_value_ils = t.shares * (t.price * t.fx_rate)
+                        buy_value_ils = t.shares * positions_data[ticker]["avg_cost_ils"]
+                        realized_pnl_ils += sell_value_ils - buy_value_ils
+                        positions_data[ticker]["shares"] -= t.shares
+                        if positions_data[ticker]["shares"] <= 0:
+                            positions_data[ticker]["shares"] = Decimal("0")
+                            positions_data[ticker]["avg_cost_ils"] = Decimal("0")
                         cash_balance_ils += t.ils_value
                     elif t.type == "DEPOSIT":
                         cash_balance_ils += t.ils_value
                     elif t.type == "WITHDRAW":
                         cash_balance_ils -= t.ils_value
                     elif t.type == "DIVIDEND":
+                        realized_pnl_ils += t.ils_value
                         cash_balance_ils += t.ils_value
                     elif t.type == "INTEREST":
                         cash_balance_ils += t.ils_value
 
-            # Update last known prices from today's market data
             if current_date in price_history:
                 for ticker, price in price_history[current_date].items():
                     last_prices[ticker] = price
-            
+
             if current_date in fx_history:
                 for curr, rate in fx_history[current_date].items():
                     last_fx[curr] = rate
 
-            # Calculate EOD total value
             total_value_ils = cash_balance_ils
-            for ticker, shares in holdings.items():
-                if shares > 0:
-                    price = last_prices.get(ticker, Decimal("0"))
-                    currency = ticker_currencies.get(ticker, "ILS")
-                    fx_rate = last_fx.get(currency, Decimal("1.0"))
-                    total_value_ils += shares * price * fx_rate
-            
-            history_points.append(models.PortfolioHistory(
-                date=current_date,
-                total_value_ils=total_value_ils
-            ))
-            
+            unrealized_pnl_ils = Decimal("0")
+            for ticker, pdata in positions_data.items():
+                if ticker == "CASH":
+                    continue
+                shares = pdata["shares"]
+                if shares <= 0:
+                    continue
+                price = last_prices.get(ticker, Decimal("0"))
+                currency = pdata["currency"]
+                fx_rate = last_fx.get(currency.upper(), Decimal("1.0"))
+                market_value_ils = shares * price * fx_rate
+                cost_basis_ils = shares * pdata["avg_cost_ils"]
+                unrealized_pnl_ils += market_value_ils - cost_basis_ils
+                total_value_ils += market_value_ils
+
+            total_pnl_ils = realized_pnl_ils + unrealized_pnl_ils
+
+            history_points.append(
+                models.PortfolioHistory(
+                    date=current_date,
+                    total_value_ils=total_value_ils,
+                    total_pnl_ils=total_pnl_ils,
+                )
+            )
+
             current_date += timedelta(days=1)
 
-        # 5. Save to database
         db.query(models.PortfolioHistory).delete()
         db.add_all(history_points)
         db.commit()
