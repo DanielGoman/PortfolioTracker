@@ -65,9 +65,15 @@ Plans:
 **Goal:** Finalize accuracy with automatic stock split adjustments.
 
 - **Requirements:** HIST-03
+- **Plans:** 3 plans
 - **Success Criteria:**
   1. System automatically detects and applies stock splits to historical transactions.
   2. Share counts and cost basis remain accurate after a simulated split event.
+
+Plans:
+- [ ] 05-01-PLAN.md — Split cache model, SQLite migration, yfinance fetch + staleness (7d).
+- [ ] 05-02-PLAN.md — `split_adjustment` helpers; portfolio + history integration.
+- [ ] 05-03-PLAN.md — API warnings, transaction `view=raw|adjusted`, holdings labels, UI toggle.
 
 ---
 
