@@ -7,7 +7,7 @@
 
 ### Summary
 
-Phase 8 is **brownfield UI polish** on the existing **Vite + React + Tailwind + shadcn-style** stack. Tokens today live primarily in **`frontend/src/styles/variables.css`** (`:root` — `--accent-mint`, `--pnl-up`, `--pnl-down`, card/sidebar backgrounds, radii). UI-10 work should **extend variables** with a **documented type/spacing scale**, then **tighten** Card/Table/Button usage in **`frontend/src/components/ui/*`** and feature components **without** changing API contracts.
+Phase 8 is **brownfield UI polish** on the existing **Vite + React** stack with **global CSS** (`variables.css` + `main.css`). Tokens today live primarily in **`frontend/src/styles/variables.css`** (`:root` — `--accent-mint`, `--pnl-up`, `--pnl-down`, card/sidebar backgrounds, radii). UI-10 work should **extend variables** with a **documented type/spacing scale**, then **tighten** card/table/button rules in **`main.css`** (and minimal TSX class tweaks if needed) **without** changing API contracts.
 
 **Regression:** Re-run **`npm test -- --run`** and **`npm run build`** in `frontend`; manual pass over flows listed in **Phase 7 UAT** and roadmap Phase 8 success criteria. No new backend pytest required unless a task accidentally touches backend (should not).
 
