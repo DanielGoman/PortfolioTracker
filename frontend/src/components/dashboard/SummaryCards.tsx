@@ -32,6 +32,7 @@ const SummaryCards: React.FC<SummaryCardsProps> = ({ summary }) => {
           <div className="sub-value">
             Unrealized: {formatCurrency(summary.unrealized_pnl_ils)} | Realized: {formatCurrency(summary.realized_pnl_ils)}
           </div>
+          <div className="sub-value">Equity only — cash balance is not part of this P&amp;L figure.</div>
         </div>
       </div>
 

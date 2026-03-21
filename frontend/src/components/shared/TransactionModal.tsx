@@ -100,6 +100,8 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
           ...prev,
           type: value,
           ticker: '',
+          shares: 1,
+          currency: 'ILA',
         }));
         setSearchText('');
         setSelectedStock(null);
@@ -259,17 +261,28 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
           <div className="form-row">
             <div className="form-group">
               <label>Shares / Units</label>
-              <input
-                type="number"
-                step="any"
-                name="shares"
-                value={formData.shares}
-                onChange={handleChange}
-                required
-              />
+              {(CASH_FLOW_TYPES as readonly string[]).includes(formData.type) ? (
+                <>
+                  <input type="number" value={1} disabled className="input-disabled" />
+                  <p className="form-hint">Deposits and withdrawals use amount only (shares fixed to 1).</p>
+                </>
+              ) : (
+                <input
+                  type="number"
+                  step="any"
+                  name="shares"
+                  value={formData.shares}
+                  onChange={handleChange}
+                  required
+                />
+              )}
             </div>
             <div className="form-group">
-              <label>Price per share / amount</label>
+              <label>
+                {(CASH_FLOW_TYPES as readonly string[]).includes(formData.type)
+                  ? 'Amount (total)'
+                  : 'Price per share / amount'}
+              </label>
               <input
                 type="number"
                 step="any"
@@ -279,7 +292,10 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
                 required
               />
               {formData.currency === 'ILA' ? (
-                <p className="form-hint">Amount in agorot (ILA). 100 agorot = ₪1.00 ILS.</p>
+                <p className="form-hint">ILA = agorot (100 = ₪1). Not shekel majors.</p>
+              ) : null}
+              {formData.currency === 'ILS' ? (
+                <p className="form-hint">ILS = shekel major units (e.g. 1500 = ₪1,500).</p>
               ) : null}
             </div>
           </div>
@@ -290,6 +306,7 @@ const TransactionModal: React.FC<TransactionModalProps> = ({ onSuccess }) => {
               <select name="currency" value={formData.currency} onChange={handleChange}>
                 <option value="USD">USD</option>
                 <option value="ILA">ILA (agorot)</option>
+                <option value="ILS">ILS (shekels, major)</option>
               </select>
             </div>
             <div className="form-group">

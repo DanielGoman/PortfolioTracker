@@ -597,6 +597,12 @@ input:focus, select:focus {
   margin: 0;
 }
 
+.transaction-modal .input-disabled {
+  width: 100%;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .symbol-search-wrap {
   position: relative;
 }
