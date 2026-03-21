@@ -89,7 +89,10 @@ def create_transaction(transaction: schemas.TransactionCreate, db: Session = Dep
 
         # 3. ILS value (shekels): ILA price is agorot → divide by 100
         calc_shares = transaction.shares
-        if transaction.type in ["DEPOSIT", "WITHDRAW", "DIVIDEND", "INTEREST"] and calc_shares == 0:
+        if transaction.type in ["DEPOSIT", "WITHDRAW"]:
+            # Amount is always the total in `price`; ignore shares so UI mistakes don't multiply cash.
+            calc_shares = Decimal("1.0")
+        elif transaction.type in ["DIVIDEND", "INTEREST"] and calc_shares == 0:
             calc_shares = Decimal("1.0")
 
         if transaction.currency == "ILA":

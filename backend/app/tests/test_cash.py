@@ -2,6 +2,23 @@ import pytest
 from decimal import Decimal
 
 
+def test_deposit_ignores_shares_multiplier_for_ila_amount(client):
+    """Price is total agorot; shares must not multiply ils_value for DEPOSIT."""
+    response = client.post(
+        "/api/transactions/",
+        json={
+            "ticker": "CASH",
+            "type": "DEPOSIT",
+            "shares": 100,
+            "price": 288900,
+            "currency": "ILA",
+            "date": "2026-03-20",
+        },
+    )
+    assert response.status_code == 200
+    assert Decimal(str(response.json()["ils_value"])) == Decimal("2889")
+
+
 def test_deposit_increases_balance(client):
     response = client.post(
         "/api/transactions/",
