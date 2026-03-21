@@ -16,4 +16,4 @@
 
 ## In progress
 
-- None — start the next cycle with `/gsd-new-milestone`.
+- **v1.1 — Improvements** (2026-03-21) — Phases 6–8: ledger extensions, dividend automation on refresh, settings, favorites/watchlist, search API, UI/UX polish. Live planning: [.planning/REQUIREMENTS.md](REQUIREMENTS.md), [.planning/ROADMAP.md](ROADMAP.md).

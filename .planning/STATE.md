@@ -1,50 +1,47 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: Release
-status: completed
-last_updated: "2026-03-21T14:00:00.000Z"
+milestone: v1.1
+milestone_name: Improvements
+status: defining_requirements
+last_updated: "2026-03-21T00:00:00.000Z"
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 14
-  completed_plans: 14
-  percent: 100
+  total_phases: 3
+  completed_phases: 0
+  current_phase: 6
+  percent: 0
 ---
 
 # State: PortfolioTracker
 
+## Current position
+
+**Phase:** Not started (ready for `/gsd-discuss-phase 6` or `/gsd-plan-phase 6`)  
+**Plan:** —  
+**Status:** Milestone v1.1 initialized — requirements and roadmap defined  
+**Last activity:** 2026-03-21 — `/gsd-new-milestone improvements` (research skipped; brownfield scope)
+
 ## Project reference
 
-See: `.planning/PROJECT.md` (updated 2026-03-21)
+See: `.planning/PROJECT.md`
 
-**Core value:** Users can see their real-time portfolio value, P&L, and asset allocation in a clean, minimal dashboard that converts multi-currency holdings into a single ILS base currency.
+**Core value:** Real-time portfolio value, P&L, and allocation in ILS — local-first.
 
-**Current focus:** Planning the next milestone (`/gsd-new-milestone`). v1.0 is shipped and archived.
+## Accumulated context
 
-## Status summary
-
-- **Milestone:** v1.0 Release — **complete** (Phases 1–5).
-- **Progress:** Roadmap and requirements archived under `.planning/milestones/v1.0-*.md`.
-- **Git tag:** `v1.0` (create/push if not already on remote).
-
-## Recent progress
-
-- **2026-03-21:** Completed v1.0 milestone closure: archived roadmap and requirements, collapsed live `ROADMAP.md`, removed root `REQUIREMENTS.md` for a fresh next milestone.
+- v1.0 shipped: Phases 1–5 archived under `.planning/milestones/v1.0-*.md`.
+- v1.1 focuses on operational realism: dividends on refresh, fees/tax fields, cash movements, settings, favorites/watchlist, API search, and UI polish.
+- Implementation may already exist on branch `general-improvements`; use phases for verification and gap closure if code preceded planning.
 
 ## Next action
 
-- Run `/gsd-new-milestone` when ready to define v1.1+ scope, requirements, and roadmap.
-
-## Session continuity
-
-- **Current goal:** None — between milestones.
-- **In-progress work:** None.
-- **Immediate blocks:** None.
+1. `/gsd-discuss-phase 6` — clarify edge cases (dividend currency, tax field semantics) **or**
+2. `/gsd-plan-phase 6` — produce PLAN.md for backend phase
 
 ## Todo list
 
-- [ ] Optional: human UAT in `.planning/phases/05-corporate-actions-splits/05-VERIFICATION.md` (split-cache warning banner).
+- [ ] Phase 6 plan + execute (backend)
+- [ ] Phase 7 plan + execute (frontend)
+- [ ] Phase 8 verification + milestone audit when scope is green
 
 ---
-*Last updated: 2026-03-21 — after v1.0 milestone archive*
+*Last updated: 2026-03-21 — v1.1 milestone start*
