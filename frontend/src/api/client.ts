@@ -171,8 +171,13 @@ export const deleteAllTransactions = async (): Promise<{ status: string; deleted
   return response.data;
 };
 
-export const fetchPortfolioHistory = async (range: string = '1M'): Promise<HistoryResponse> => {
-  const response = await apiClient.get<any>(`/api/portfolio/history?range=${range}`);
+export const fetchPortfolioHistory = async (
+  range: string = '1M',
+  rebuild = false,
+): Promise<HistoryResponse> => {
+  const params = new URLSearchParams({ range });
+  if (rebuild) params.set('rebuild', 'true');
+  const response = await apiClient.get<any>(`/api/portfolio/history?${params.toString()}`);
   return {
     points: response.data.points.map((p: any) => ({
       date: p.date,

@@ -12,6 +12,7 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const loadData = async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -20,6 +21,7 @@ const Dashboard: React.FC = () => {
     try {
       const response = await fetchPortfolio(refresh);
       setData(response);
+      if (refresh) setHistoryReloadKey((k) => k + 1);
       setError(null);
     } catch (err) {
       console.error('Failed to fetch portfolio:', err);
@@ -81,7 +83,7 @@ const Dashboard: React.FC = () => {
         </div>
       ) : null}
 
-      <PortfolioChart />
+      <PortfolioChart historyReloadKey={historyReloadKey} />
 
       <div className="dashboard-main-grid">
         <AllocationDonut positions={data.positions} />

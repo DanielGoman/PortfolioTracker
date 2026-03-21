@@ -15,7 +15,14 @@ import { formatIls } from '../../utils/currencyFormat';
 
 const ranges = ['1M', '3M', 'YTD', '1Y', 'ALL'];
 
-export const PortfolioChart: React.FC = () => {
+/** Once per browser tab session: rebuild persisted history (fixes stale rows after valuation logic changes). */
+const HISTORY_RECALC_SESSION_KEY = 'pt_portfolio_history_recalc_v2';
+
+export type PortfolioChartProps = { historyReloadKey?: number };
+
+export const PortfolioChart: React.FC<PortfolioChartProps> = ({
+  historyReloadKey = 0,
+}) => {
   const [data, setData] = useState<HistoryPoint[]>([]);
   const [pctBaselineDate, setPctBaselineDate] = useState<string | null>(null);
   const [range, setRange] = useState('1M');
@@ -26,17 +33,28 @@ export const PortfolioChart: React.FC = () => {
     const loadData = async () => {
       setLoading(true);
       try {
-        const result = await fetchPortfolioHistory(range);
+        const parentTriggeredReload = historyReloadKey > 0;
+        let rebuild = false;
+        if (!parentTriggeredReload && typeof sessionStorage !== 'undefined') {
+          if (sessionStorage.getItem(HISTORY_RECALC_SESSION_KEY) !== '1') {
+            rebuild = true;
+            sessionStorage.setItem(HISTORY_RECALC_SESSION_KEY, '1');
+          }
+        }
+        const result = await fetchPortfolioHistory(range, rebuild);
         setData(result.points || []);
         setPctBaselineDate(result.pct_baseline_date ?? null);
       } catch (error) {
         console.error('Failed to fetch history:', error);
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.removeItem(HISTORY_RECALC_SESSION_KEY);
+        }
       } finally {
         setLoading(false);
       }
     };
     loadData();
-  }, [range]);
+  }, [range, historyReloadKey]);
 
   const processedData = useMemo(() => {
     if (!data || data.length === 0) return [];

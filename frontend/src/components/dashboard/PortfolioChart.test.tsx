@@ -41,6 +41,7 @@ const mockHistoryData = {
 describe('PortfolioChart', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     (api.fetchPortfolioHistory as any).mockResolvedValue(mockHistoryData);
   });
 
@@ -69,7 +70,7 @@ describe('PortfolioChart', () => {
     fireEvent.click(threeMonthBtn);
 
     await waitFor(() => {
-      expect(api.fetchPortfolioHistory).toHaveBeenCalledWith('3M');
+      expect(api.fetchPortfolioHistory).toHaveBeenCalledWith('3M', false);
     });
   });
 
